@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { config } from "../config.ts";
 import { createEmbedder } from "../embeddings/ollama.ts";
-import { createLLM } from "../generation/models.ts";
+import { freeModels } from "../generation/openrouterCatalog.ts";
 import { findTrace, readTraces } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
 import { LinkQueue } from "../ingest/linkQueue.ts";
@@ -10,6 +10,7 @@ import { ingestPath, ingestUrl } from "../pipeline/ingest.ts";
 import { reconstructDocument } from "../retrieval/documents.ts";
 import { vectorSearch } from "../retrieval/search.ts";
 import { createVectorStore } from "../vectorstore/qdrant.ts";
+import { createModelSettings, InvalidModelError } from "../settings/modelSettings.ts";
 import { createAdminRoutes } from "./admin.ts";
 import { createAdminAccess } from "./session.ts";
 import { jsonError } from "./errors.ts";
@@ -17,6 +18,7 @@ import { jsonError } from "./errors.ts";
 interface AskBody {
   question?: string;
   topK?: number;
+  model?: string;
 }
 
 interface SearchBody {
@@ -36,7 +38,8 @@ const UI_FILES = new URL("../ui/", import.meta.url);
 
 const uiFile = (name: string): Promise<string> => Bun.file(new URL(name, UI_FILES)).text();
 
-const deps = { embedder: createEmbedder(), store: createVectorStore(), llm: createLLM() };
+const models = createModelSettings();
+const deps = { embedder: createEmbedder(), store: createVectorStore() };
 
 const probe = async (url: string): Promise<string> => {
   try {
@@ -66,7 +69,7 @@ app.use("/admin/*", requireAdmin);
 app.use("/ingest", requireAdmin);
 app.use("/traces", requireAdmin);
 app.use("/traces/*", requireAdmin);
-app.route("/admin", createAdminRoutes(deps, links));
+app.route("/admin", createAdminRoutes({ ...deps, models, catalog: freeModels }, links));
 
 app.get("/", async (context) => context.html(await uiFile("index.html")));
 
@@ -86,6 +89,7 @@ app.get("/health", async (context) => {
     probe(`${config.ollama.url}/api/tags`),
   ]);
   const services = { qdrant, ollama };
+  const settings = await models.read();
   const healthy = Object.values(services).every((status) => status === "ok");
   return context.json(
     {
@@ -93,11 +97,17 @@ app.get("/health", async (context) => {
       services,
       collection: config.qdrant.collection,
       embedModel: config.embeddings.model,
-      llm: { provider: config.llm.provider, model: deps.llm.model },
+      llm: { defaultModel: settings.defaultModel },
       askEnabled: config.api.askEnabled,
     },
     healthy ? 200 : 503,
   );
+});
+
+app.get("/models", async (context) => {
+  const settings = await models.read();
+  const offered = await models.offered();
+  return context.json({ default: settings.defaultModel, offered });
 });
 
 app.post("/search", async (context) => {
@@ -122,9 +132,11 @@ app.post("/ask", async (context) => {
   if (!config.api.askEnabled) return context.json({ error: "answers are turned off on this server" }, 403);
   if (!body.question?.trim()) return context.json({ error: "question is required" }, 400);
   try {
-    const answer = await ask(body.question, deps, { topK: body.topK });
+    const llm = await models.resolve(body.model);
+    const answer = await ask(body.question, { ...deps, llm }, { topK: body.topK });
     return context.json(answer);
   } catch (error) {
+    if (error instanceof InvalidModelError) return context.json({ error: error.message }, 400);
     return context.json({ error: (error as Error).message }, 500);
   }
 });
