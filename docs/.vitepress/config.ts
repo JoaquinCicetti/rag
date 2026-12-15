@@ -6,6 +6,7 @@ export default defineConfig({
   title: "rag",
   description: "A RAG system built by hand, one step at a time",
   cleanUrls: true,
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }]],
   themeConfig: {
     sidebar,
     outline: { level: [2, 3] },
