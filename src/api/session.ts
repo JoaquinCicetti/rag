@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { config } from "../config.ts";
+import { clientOf } from "./client.ts";
 
 export interface AdminAccess {
   guard: MiddlewareHandler;
@@ -38,9 +39,6 @@ const sameSecret = (candidate: unknown, secret: string): boolean => {
 };
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-// Cloudflare sets this header itself, and only Cloudflare reaches the server.
-const clientOf = (context: Context): string => context.req.header("cf-connecting-ip") ?? "unknown";
 
 const isHttps = (context: Context): boolean => context.req.header("x-forwarded-proto") === "https";
 
