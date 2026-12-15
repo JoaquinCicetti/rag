@@ -29,12 +29,15 @@ ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──
 | `src/generation/context.ts` | numbered context block with a char budget |
 | `src/generation/prompt.ts` | system prompt, "no info" sentence |
 | `src/generation/llm.ts` | `LLM` interface, Ollama and Anthropic implementations |
+| `src/generation/openrouter.ts` | OpenRouter implementation (OpenAI format) and, in `openrouterCatalog.ts`, its free models |
+| `src/generation/models.ts` | `provider:model` ids and one `LLM` per id |
+| `src/settings/modelSettings.ts` | The models offered to visitors and the default, kept in `SETTINGS_FILE` |
 | `src/pipeline/ingest.ts` | ingest orchestration, idempotent |
 | `src/pipeline/ask.ts` | ask orchestration, citation extraction |
 | `src/cli/*` | `setup`, `ingest`, `chunks`, `ask`, `traces`, `papers` commands |
 | `src/papers/*` | paper agent, open-access sources, JATS and MathML to markdown |
-| `src/api/server.ts` | Hono: `GET /`, `GET /admin`, `GET /health`, `POST /search`, `POST /ask`, `GET /documents`, `GET /documents/:sourceId`, and behind the admin password `POST /ingest`, `GET /traces` |
-| `src/api/admin.ts` | `GET` and `POST /admin/links` |
+| `src/api/server.ts` | Hono: `GET /`, `GET /admin`, `GET /health`, `GET /models`, `POST /search`, `POST /ask`, `GET /documents`, `GET /documents/:sourceId`, and behind the admin password `POST /ingest`, `GET /traces` |
+| `src/api/admin.ts` | `GET` and `POST /admin/links`, `GET` and `PUT /admin/models` |
 | `src/api/session.ts` | admin sign-in: `POST /admin/login`, `POST /admin/logout`, `GET /admin/session`, and the guard that accepts the session cookie or a bearer token |
 | `src/ingest/remote.ts` | fetches a public link, refuses private addresses, picks the parser by content type |
 | `src/ingest/linkQueue.ts` | in-memory queue that ingests links one at a time |

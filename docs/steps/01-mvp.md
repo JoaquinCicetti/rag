@@ -20,7 +20,7 @@ Objective: A complete, hand-crafted pipeline that ingests documents and answers 
 
 **Citations.** The `[n]` actually used by the model are extracted and only those citations are returned, each with `sourcePath`, `chunkIndex`, `score`, and a snippet. The full retrieved chunks go into `retrieved` to allow inspecting retrieval separately from the answer.
 
-**LLM.** `LLM` interface with `OllamaLLM` (`/api/chat`, no streaming) and `AnthropicLLM` (Messages API with fetch). Selected via `LLM_PROVIDER`.
+**LLM.** `LLM` interface with `OllamaLLM` (`/api/chat`, no streaming) and `AnthropicLLM` (Messages API with fetch). Selected via `LLM_PROVIDER`. An OpenRouter provider and a per-question choice came later, in [step 9](09-model-choice.md).
 
 ## Output of `ask`
 

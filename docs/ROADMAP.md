@@ -91,7 +91,7 @@ The comparison in this step is structural (sizes and boundaries, `bun run chunks
 - [x] Measure latency per stage.
 - [ ] Build a view to inspect why an answer was generated.
 
-## 9. Production Architecture — `[~]` (ingest by link brought forward, [notes](steps/09-ingest-links.md))
+## 9. Production Architecture — `[~]` (ingest by link and model choice brought forward, [links](steps/09-ingest-links.md), [models](steps/09-model-choice.md))
 
 - [ ] Separate ingestion, retrieval, and generation as independent components.
 - [ ] Create an ingestion worker/background job.

@@ -62,7 +62,8 @@ bun run dev                          # HTTP API on :3000
 All settings live in `.env` (see `.env.example` for every key and its default). The ones you are most likely to touch:
 
 - `EMBED_MODEL` / `EMBED_DIM`: must match. Changing the model requires a new collection (`QDRANT_COLLECTION`) or `infra:reset`.
-- `LLM_PROVIDER=ollama|anthropic`, `LLM_MODEL`, `ANTHROPIC_API_KEY`.
+- `LLM_PROVIDER=ollama|anthropic|openrouter`, `LLM_MODEL`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`.
+- `SETTINGS_FILE`: where `/admin` saves the [models offered to visitors](steps/09-model-choice.md).
 - `CHUNK_STRATEGY=fixed|paragraph|heading|semantic`, `CHUNK_SIZE`, `CHUNK_OVERLAP`. `semantic` embeds every sentence at ingest, so it is much slower.
 - `TOP_K`, `CONTEXT_MAX_CHARS`.
 - `ADMIN_PASSWORD`: required by `/admin/*`, `/ingest` and `/traces`. Empty (the default) turns them off.
