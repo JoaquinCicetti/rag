@@ -18,7 +18,8 @@ const llmFor = (choice: ModelChoice): LLM => ({
 const settings = (hasOpenRouterKey: boolean = true): ModelSettings => {
   const dir = join(tmpdir(), `model-settings-${crypto.randomUUID()}`);
   dirs.push(dir);
-  return new ModelSettings({ file: join(dir, "models.json"), envDefault: ENV_DEFAULT, hasOpenRouterKey, llmFor });
+  const freeOpenRouterModels = async (): Promise<Array<string>> => ["meta-llama/llama-3.3-70b-instruct:free"];
+  return new ModelSettings({ file: join(dir, "models.json"), envDefault: ENV_DEFAULT, hasOpenRouterKey, llmFor, freeOpenRouterModels });
 };
 
 afterEach(async () => {
@@ -63,6 +64,11 @@ describe("ModelSettings", () => {
   test("refuses openrouter models without a key", async () => {
     const attempt = settings(false).save({ defaultModel: FREE_MODEL, offered: [FREE_MODEL] });
     await expect(attempt).rejects.toThrow("set OPENROUTER_API_KEY before offering openrouter models");
+  });
+
+  test("refuses openrouter models that are not free", async () => {
+    const attempt = settings().save({ defaultModel: ENV_DEFAULT, offered: [ENV_DEFAULT, "openrouter:openai/gpt-5"] });
+    await expect(attempt).rejects.toThrow("only free OpenRouter models can be offered, not openai/gpt-5");
   });
 
   test("drops duplicate offered models", async () => {

@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { config } from "../config.ts";
 import type { LLM } from "../generation/llm.ts";
 import { envDefaultModel, llmFor, parseModelId, type ModelChoice } from "../generation/models.ts";
+import { freeModels } from "../generation/openrouterCatalog.ts";
 
 export interface ModelSettingsData {
   defaultModel: string;
@@ -14,6 +15,7 @@ export interface ModelSettingsOptions {
   envDefault: string;
   hasOpenRouterKey: boolean;
   llmFor: (choice: ModelChoice) => LLM;
+  freeOpenRouterModels: () => Promise<Array<string>>;
 }
 
 export class InvalidModelError extends Error {}
@@ -42,6 +44,7 @@ export class ModelSettings {
 
   async save(input: unknown): Promise<ModelSettingsData> {
     const settings = this.validate(input);
+    await this.requireFreeOpenRouterModels(settings.offered);
     await mkdir(dirname(this.options.file), { recursive: true });
     await Bun.write(this.options.file, JSON.stringify(settings, null, 2));
     return settings;
@@ -80,6 +83,17 @@ export class ModelSettings {
     return { defaultModel, offered };
   }
 
+  private async requireFreeOpenRouterModels(offered: Array<string>): Promise<void> {
+    const remote = offered.flatMap((id) => {
+      const choice = parseModelId(id);
+      return choice?.provider === "openrouter" ? [choice.model] : [];
+    });
+    if (remote.length === 0) return;
+    const free = await this.options.freeOpenRouterModels();
+    const paid = remote.filter((model) => !free.includes(model));
+    if (paid.length > 0) throw new InvalidModelError(`only free OpenRouter models can be offered, not ${paid.join(", ")}`);
+  }
+
   private validChoice(id: string): ModelChoice {
     const choice = parseModelId(id);
     if (!choice) throw new InvalidModelError(`"${id}" is not a model id like provider:model`);
@@ -89,10 +103,16 @@ export class ModelSettings {
   }
 }
 
+const freeModelIds = async (): Promise<Array<string>> => {
+  const models = await freeModels();
+  return models.map((model) => model.id);
+};
+
 export const createModelSettings = (): ModelSettings =>
   new ModelSettings({
     file: config.settings.file,
     envDefault: envDefaultModel(),
     hasOpenRouterKey: config.openrouter.apiKey !== "",
     llmFor,
+    freeOpenRouterModels: freeModelIds,
   });

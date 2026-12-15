@@ -47,7 +47,7 @@ const harness = (password: string = PASSWORD): Harness => {
       cleared.push("ensure");
     },
   };
-  const models = new ModelSettings({ file: settingsFile(), envDefault: "ollama:qwen3.5:35b", hasOpenRouterKey: true, llmFor: fakeLLM });
+  const models = new ModelSettings({ file: settingsFile(), envDefault: "ollama:qwen3.5:35b", hasOpenRouterKey: true, llmFor: fakeLLM, freeOpenRouterModels: async () => CATALOG.map((model) => model.id) });
   const deps: AdminDeps = { store, embedder: { dim: 4 }, models, catalog: async () => CATALOG };
   const queue = new LinkQueue(async () => 2);
   const app = new Hono();
