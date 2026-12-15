@@ -1,9 +1,10 @@
 import { config } from "../config.ts";
 import { chunkDocument, type ChunkOptions } from "../ingest/chunk.ts";
 import { loadDocuments } from "../ingest/loaders.ts";
+import { loadRemoteDocument } from "../ingest/remote.ts";
 import { Trace, writeTrace } from "../observability/trace.ts";
 import type { SearchDeps } from "../retrieval/search.ts";
-import type { Chunk, ChunkStrategy } from "../types.ts";
+import type { Chunk, ChunkStrategy, Document } from "../types.ts";
 
 export interface DocumentSummary {
   sourcePath: string;
@@ -26,6 +27,8 @@ export interface IngestOptions {
   strategy?: ChunkStrategy;
 }
 
+type LoadDocuments = () => Promise<Array<Document>>;
+
 const silent = (): void => {};
 
 const averageChars = (chunks: Array<Chunk>): number => {
@@ -34,11 +37,16 @@ const averageChars = (chunks: Array<Chunk>): number => {
   return Math.round(totalChars / chunks.length);
 };
 
-export const ingestPath = async (path: string, deps: SearchDeps, options?: IngestOptions): Promise<IngestReport> => {
-  const trace = new Trace("ingest", path);
+const ingest = async (
+  source: string,
+  load: LoadDocuments,
+  deps: SearchDeps,
+  options?: IngestOptions,
+): Promise<IngestReport> => {
+  const trace = new Trace("ingest", source);
   try {
     const chunking = { ...config.chunking, strategy: options?.strategy ?? config.chunking.strategy };
-    return await run(path, deps, options?.log ?? silent, trace, chunking);
+    return await run(source, load, deps, options?.log ?? silent, trace, chunking);
   } catch (error) {
     trace.fail(error);
     throw error;
@@ -47,8 +55,20 @@ export const ingestPath = async (path: string, deps: SearchDeps, options?: Inges
   }
 };
 
+export const ingestPath = (path: string, deps: SearchDeps, options?: IngestOptions): Promise<IngestReport> =>
+  ingest(path, () => loadDocuments(path), deps, options);
+
+export const ingestUrl = (url: string, deps: SearchDeps, options?: IngestOptions): Promise<IngestReport> => {
+  const load: LoadDocuments = async () => {
+    const document = await loadRemoteDocument(url);
+    return [document];
+  };
+  return ingest(url, load, deps, options);
+};
+
 const run = async (
-  path: string,
+  source: string,
+  load: LoadDocuments,
   deps: SearchDeps,
   log: (line: string) => void,
   trace: Trace,
@@ -59,11 +79,11 @@ const run = async (
 
   await deps.store.ensureCollection(deps.embedder.dim);
   const documents = await trace.span("load", async (span) => {
-    const loaded = await loadDocuments(path);
+    const loaded = await load();
     span.set({ documents: loaded.length, chars: loaded.reduce((total, doc) => total + doc.text.length, 0) });
     return loaded;
   });
-  log(`loaded ${documents.length} document(s) from ${path}`);
+  log(`loaded ${documents.length} document(s) from ${source}`);
 
   const perDocument: Array<DocumentSummary> = [];
   let totalChunks = 0;

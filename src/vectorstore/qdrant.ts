@@ -8,6 +8,7 @@ export interface VectorStore {
   search(vector: Array<number>, topK: number, filter?: SearchFilter): Promise<Array<RetrievedChunk>>;
   count(): Promise<number>;
   deleteBySource(sourceId: string): Promise<void>;
+  clear(): Promise<void>;
   listDocuments(): Promise<Array<DocumentInfo>>;
   chunksForSource(sourceId: string): Promise<Array<Chunk>>;
 }
@@ -119,6 +120,11 @@ export class QdrantStore implements VectorStore {
       wait: true,
       filter: { must: [{ key: "sourceId", match: { value: sourceId } }] },
     });
+  }
+
+  async clear(): Promise<void> {
+    const { exists } = await this.client.collectionExists(this.collection);
+    if (exists) await this.client.deleteCollection(this.collection);
   }
 
   async listDocuments(): Promise<Array<DocumentInfo>> {

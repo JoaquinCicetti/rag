@@ -83,6 +83,21 @@
   #doc-text { white-space: pre-wrap; overflow-wrap: anywhere; font: 16px/1.65 Georgia, "Times New Roman", serif; }
   mark { background: var(--mark); color: var(--mark-text); border-radius: 2px; }
 
+  #doc-link { display: inline-block; margin-bottom: 20px; color: var(--accent); overflow-wrap: anywhere; }
+
+  #admin { border-top: 1px solid var(--line); padding: 8px 12px; font-size: 14px; }
+  #admin summary { cursor: pointer; color: var(--muted); }
+  #admin form { display: grid; gap: 8px; margin-top: 8px; }
+  #admin input, #admin textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
+  #admin textarea { font-size: 13px; resize: vertical; }
+  #admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  #admin-status { color: var(--muted); font-size: 13px; }
+  #admin-status.error { color: var(--error); }
+  #admin-jobs { list-style: none; margin: 0; padding: 0; max-height: 30dvh; overflow-y: auto; font-size: 13px; }
+  #admin-jobs li { padding: 3px 0; overflow-wrap: anywhere; }
+  .job-status { color: var(--muted); }
+  .job-status.failed { color: var(--error); }
+
   @media (max-width: 760px) {
     body { display: block; height: auto; }
     #side { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -94,12 +109,25 @@
 <body>
 <aside id="side">
   <form id="form">
-    <input id="query" type="search" placeholder="Search the papers…" aria-label="Search query" autofocus>
+    <input id="query" type="search" placeholder="Search the documents…" aria-label="Search query" autofocus>
     <span id="status" role="status"></span>
     <button class="action primary" type="submit" id="search">Search</button>
     <button class="action" type="button" id="ask" title="Answer with the local LLM. Slower.">Ask</button>
   </form>
   <div id="list"></div>
+  <details id="admin">
+    <summary>Admin: ingest links</summary>
+    <form id="admin-form">
+      <input id="admin-password" type="password" placeholder="Admin password" aria-label="Admin password" autocomplete="current-password">
+      <textarea id="admin-links" rows="5" placeholder="One public link per line (web pages or PDFs)" aria-label="Links to ingest"></textarea>
+      <div id="admin-actions">
+        <button class="action primary" type="submit" id="admin-add">Add links</button>
+        <button class="action" type="button" id="admin-replace" title="Empties the index, then ingests only these links.">Replace everything</button>
+      </div>
+      <span id="admin-status" role="status"></span>
+      <ul id="admin-jobs"></ul>
+    </form>
+  </details>
 </aside>
 <main id="doc">
   <div id="doc-inner">
@@ -120,10 +148,11 @@
     return node;
   };
 
-  const request = async (path, body) => {
-    const response = await fetch(path, body
-      ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
-      : undefined);
+  const request = async (path, body, password) => {
+    const headers = {};
+    if (body) headers["content-type"] = "application/json";
+    if (password) headers.authorization = `Bearer ${password}`;
+    const response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
     return data;
@@ -180,7 +209,7 @@
     try {
       const documents = await request("/documents");
       if (ticket !== latestRequest) return;
-      if (documents.length === 0) return showNotice("The index is empty. Run bun run ingest <path> to add documents.");
+      if (documents.length === 0) return showNotice("The index is empty. Add links from the admin panel below, or run bun run ingest <path>.");
       $("list").replaceChildren(
         heading(`${documents.length} document${documents.length === 1 ? "" : "s"}`),
         ...documents.map((item) => passageButton(
@@ -211,6 +240,7 @@
           sourceId: chunk.metadata.sourceId,
           start: chunk.metadata.start,
           end: chunk.metadata.end,
+          passage: chunk.text,
         });
       });
       if (results.length === 0) showNotice("No passages found. Is the index empty?");
@@ -232,7 +262,7 @@
       const cite = element("button", "cite", part);
       cite.type = "button";
       cite.title = citation.title;
-      cite.addEventListener("click", () => openDocument(citation));
+      cite.addEventListener("click", () => openDocument({ ...citation, passage: citation.snippet }));
       node.append(cite);
     });
     return node;
@@ -254,7 +284,7 @@
         `[${citation.n}] ${citation.title}`,
         [`score ${citation.score.toFixed(3)}`, locationLabel(citation)].filter(Boolean).join(" · "),
         citation.snippet,
-        citation,
+        { ...citation, passage: citation.snippet },
       ));
       $("list").replaceChildren(
         heading(`Answer from ${answer.model}`, true),
@@ -270,13 +300,35 @@
 
   let documentRequest = 0;
 
-  const openDocument = async ({ sourceId, start, end }) => {
+  const isLink = (sourcePath) => /^https?:\/\//.test(sourcePath);
+
+  const remoteDocument = (data, passage) => {
+    const title = element("h1", "", data.title);
+    const link = element("a", "", data.sourcePath);
+    link.id = "doc-link";
+    link.href = data.sourcePath;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    const note = element("div", "", "Ingested from a link. Only the retrieved passage is shown here; read the rest at the source.");
+    note.id = "doc-meta";
+    const body = element("div");
+    body.id = "doc-text";
+    if (passage) body.append(element("mark", "", passage));
+    return [title, note, link, body];
+  };
+
+  const openDocument = async ({ sourceId, start, end, passage: passageText }) => {
     const ticket = ++documentRequest;
     const inner = $("doc-inner");
     inner.replaceChildren(element("p", "notice", "Loading document…"));
     try {
       const data = await request(`/documents/${encodeURIComponent(sourceId)}`);
       if (ticket !== documentRequest) return;
+      if (isLink(data.sourcePath)) {
+        inner.replaceChildren(...remoteDocument(data, passageText));
+        $("doc").scrollTop = 0;
+        return;
+      }
       const title = element("h1", "", data.title);
       const meta = element("div", "", `${data.format} · ${data.chunks.length} chunks · ${data.sourcePath}`);
       meta.id = "doc-meta";
@@ -316,6 +368,79 @@
     else $("query").focus();
   });
 
+  const PASSWORD_KEY = "rag-admin-password";
+  const JOB_POLL_MS = 2000;
+  let jobTimer;
+
+  const setAdminStatus = (text, isError) => {
+    const status = $("admin-status");
+    status.textContent = text;
+    status.className = isError ? "error" : "";
+  };
+
+  const renderJobs = (jobs) => {
+    const rows = jobs.map((job) => {
+      const row = element("li");
+      const detail = job.status === "done" ? `done, ${job.chunks} chunks` : job.error ? `failed: ${job.error}` : job.status;
+      row.append(element("span", "", `${job.url} `), element("span", `job-status ${job.status}`, detail));
+      return row;
+    });
+    $("admin-jobs").replaceChildren(...rows);
+  };
+
+  const followJobs = async () => {
+    clearTimeout(jobTimer);
+    try {
+      const { jobs } = await request("/admin/links", undefined, $("admin-password").value);
+      renderJobs(jobs);
+      const busy = jobs.filter((job) => job.status === "pending" || job.status === "running").length;
+      if (busy > 0) {
+        setAdminStatus(`${busy} link${busy === 1 ? "" : "s"} left`);
+        jobTimer = setTimeout(followJobs, JOB_POLL_MS);
+        return;
+      }
+      setAdminStatus(jobs.length > 0 ? "Finished." : "");
+      if (!currentQuery()) loadDocuments();
+    } catch (error) {
+      setAdminStatus(error.message, true);
+    }
+  };
+
+  const submitLinks = async (replace) => {
+    const password = $("admin-password").value;
+    const urls = $("admin-links").value.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (!password) return setAdminStatus("Enter the admin password.", true);
+    if (urls.length === 0) return setAdminStatus("Paste at least one link.", true);
+    sessionStorage.setItem(PASSWORD_KEY, password);
+    setAdminStatus("Sending…");
+    try {
+      await request("/admin/links", { urls, replace }, password);
+      $("admin-links").value = "";
+      followJobs();
+    } catch (error) {
+      setAdminStatus(error.message, true);
+    }
+  };
+
+  $("admin-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitLinks(false);
+  });
+
+  $("admin-replace").addEventListener("click", () => submitLinks(true));
+
+  $("admin").addEventListener("toggle", () => {
+    if ($("admin").open && $("admin-password").value) followJobs();
+  });
+
+  const applyServerSettings = async () => {
+    const response = await fetch("/health").catch(() => undefined);
+    const health = await response?.json().catch(() => undefined);
+    if (health?.askEnabled === false) $("ask").hidden = true;
+  };
+
+  $("admin-password").value = sessionStorage.getItem(PASSWORD_KEY) ?? "";
+  applyServerSettings();
   loadDocuments();
 </script>
 </body>

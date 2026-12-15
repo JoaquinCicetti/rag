@@ -33,6 +33,10 @@ bun run ingest data/samples --strategy heading
 
 The viewer rebuilds each document from its indexed chunks, so it shows the extracted text rather than the original file.
 
+## Ingest by link
+
+With `ADMIN_PASSWORD` set, the **Admin** panel in the UI takes a list of public links (web pages or PDFs), fetches and indexes them in the background, and keeps only the chunks. **Replace everything** empties the index first, to switch topic. See [the notes](docs/steps/09-ingest-links.md).
+
 ## Tracing
 
 Every `ask` and `ingest` writes a trace (one JSONL line) to `data/traces/YYYY-MM-DD.jsonl`.

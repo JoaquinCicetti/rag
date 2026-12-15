@@ -42,7 +42,7 @@ bun run dev                          # HTTP API on :3000
 | MinIO API | http://127.0.0.1:9000 | bucket `documents` created automatically |
 | MinIO console | http://127.0.0.1:9001 | `minioadmin` / `minioadmin` |
 | Ollama | http://127.0.0.1:11434 | native, or docker profile |
-| RAG API and search UI | http://127.0.0.1:3000 | `bun run dev`. Local only; set `API_HOST` to expose it, knowing it has no auth and `/ingest` reads any local path |
+| RAG API and search UI | http://127.0.0.1:3000 | `bun run dev`. Local only unless `API_HOST` is set. Ingesting and traces need `ADMIN_PASSWORD` |
 
 ## Everyday commands
 
@@ -65,6 +65,9 @@ All settings live in `.env` (see `.env.example` for every key and its default). 
 - `LLM_PROVIDER=ollama|anthropic`, `LLM_MODEL`, `ANTHROPIC_API_KEY`.
 - `CHUNK_STRATEGY=fixed|paragraph|heading|semantic`, `CHUNK_SIZE`, `CHUNK_OVERLAP`. `semantic` embeds every sentence at ingest, so it is much slower.
 - `TOP_K`, `CONTEXT_MAX_CHARS`.
+- `ADMIN_PASSWORD`: required by `/admin/*`, `/ingest` and `/traces`. Empty (the default) turns them off.
+- `ASK_ENABLED=false`: turns off `/ask` and hides the button, for a search-only server.
+- `REMOTE_MAX_BYTES`, `REMOTE_TIMEOUT_MS`: limits for [ingesting by link](steps/09-ingest-links.md).
 
 ## Ollama in Docker
 

@@ -91,16 +91,16 @@ The comparison in this step is structural (sizes and boundaries, `bun run chunks
 - [x] Measure latency per stage.
 - [ ] Build a view to inspect why an answer was generated.
 
-## 9. Production Architecture — `[ ]`
+## 9. Production Architecture — `[~]` (ingest by link brought forward, [notes](steps/09-ingest-links.md))
 
 - [ ] Separate ingestion, retrieval, and generation as independent components.
 - [ ] Create an ingestion worker/background job.
-- [ ] Add asynchronous document processing.
+- [~] Add asynchronous document processing. (in-memory queue for links)
 - [ ] Add document and index versioning.
 - [ ] Add re-indexing.
 - [ ] Add caching where it makes sense.
 - [ ] Handle errors, retries, and timeouts.
-- [ ] Add authentication and data isolation per tenant.
+- [~] Add authentication and data isolation per tenant. (one admin password, no tenants)
 - [ ] Prepare for horizontal scalability.
 
 ## 10. Agentic RAG — `[ ]`

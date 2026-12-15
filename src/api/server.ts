@@ -4,10 +4,14 @@ import { createEmbedder } from "../embeddings/ollama.ts";
 import { createLLM } from "../generation/llm.ts";
 import { findTrace, readTraces } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
-import { ingestPath } from "../pipeline/ingest.ts";
+import { LinkQueue } from "../ingest/linkQueue.ts";
+import { isRemoteSource } from "../ingest/remote.ts";
+import { ingestPath, ingestUrl } from "../pipeline/ingest.ts";
 import { reconstructDocument } from "../retrieval/documents.ts";
 import { vectorSearch } from "../retrieval/search.ts";
 import { createVectorStore } from "../vectorstore/qdrant.ts";
+import { adminGuard, createAdminRoutes } from "./admin.ts";
+import { jsonError } from "./errors.ts";
 
 interface AskBody {
   question?: string;
@@ -42,7 +46,21 @@ const probe = async (url: string): Promise<string> => {
 
 const emptyBody = (): object => ({});
 
+const ingestLink = async (url: string): Promise<number> => {
+  const report = await ingestUrl(url, deps);
+  return report.chunks;
+};
+
+const links = new LinkQueue(ingestLink);
+const requireAdmin = adminGuard();
+
 export const app = new Hono();
+
+app.use("/admin/*", requireAdmin);
+app.use("/ingest", requireAdmin);
+app.use("/traces", requireAdmin);
+app.use("/traces/*", requireAdmin);
+app.route("/admin", createAdminRoutes(deps, links));
 
 app.get("/", async (context) => context.html(await Bun.file(UI_PAGE).text()));
 
@@ -60,6 +78,7 @@ app.get("/health", async (context) => {
       collection: config.qdrant.collection,
       embedModel: config.embeddings.model,
       llm: { provider: config.llm.provider, model: deps.llm.model },
+      askEnabled: config.api.askEnabled,
     },
     healthy ? 200 : 503,
   );
@@ -77,11 +96,14 @@ app.get("/documents", async (context) => context.json(await deps.store.listDocum
 app.get("/documents/:sourceId", async (context) => {
   const chunks = await deps.store.chunksForSource(context.req.param("sourceId"));
   const document = reconstructDocument(chunks);
-  return document ? context.json(document) : context.json({ error: "document not found" }, 404);
+  if (!document) return context.json({ error: "document not found" }, 404);
+  const visible = isRemoteSource(document.sourcePath) ? { ...document, text: "" } : document;
+  return context.json(visible);
 });
 
 app.post("/ask", async (context) => {
   const body = (await context.req.json().catch(emptyBody)) as AskBody;
+  if (!config.api.askEnabled) return context.json({ error: "answers are turned off on this server" }, 403);
   if (!body.question?.trim()) return context.json({ error: "question is required" }, 400);
   try {
     const answer = await ask(body.question, deps, { topK: body.topK });
@@ -114,7 +136,7 @@ app.get("/traces/:id", async (context) => {
   return trace ? context.json(trace) : context.json({ error: "trace not found" }, 404);
 });
 
-app.onError((error, context) => context.json({ error: error.message }, 500));
+app.onError(jsonError);
 
 console.log(`rag api listening on http://${config.api.host}:${config.api.port}`);
 export default { hostname: config.api.host, port: config.api.port, idleTimeout: IDLE_TIMEOUT_SECONDS, fetch: app.fetch };
