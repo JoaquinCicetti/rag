@@ -4,6 +4,7 @@ node_modules/
 data/uploads/*
 data/traces/
 data/papers/
+data/eval/runs/
 !data/uploads/.gitkeep
 dist/
 *.log
