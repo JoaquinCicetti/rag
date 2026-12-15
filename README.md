@@ -49,6 +49,15 @@ bun run papers "retrieval augmented generation" --max 5 --ingest
 bun run traces <id>                       # llm steps and tool calls
 ```
 
+## Evaluation
+
+Retrieval is scored against a question set where each question points at the source span that answers it.
+
+```bash
+bun run eval:generate data/papers --count 40 --out data/eval/papers.jsonl   # LLM writes questions from random passages
+bun run eval data/eval/papers.jsonl --top-k 5 --misses                      # recall@k, precision@k, MRR, nDCG
+```
+
 ## Docs
 
 - [Roadmap](docs/ROADMAP.md): the 11-step plan and current status.
