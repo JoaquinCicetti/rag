@@ -9,6 +9,16 @@ const envInt = (key: string, fallback: number): number => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+export const PROVIDERS = ["ollama", "anthropic", "openrouter"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
+export const isProvider = (value: string): value is Provider => PROVIDERS.some((provider) => provider === value);
+
+const parseProvider = (value: string): Provider => {
+  if (isProvider(value)) return value;
+  throw new Error(`LLM_PROVIDER must be one of ${PROVIDERS.join(", ")}, got "${value}"`);
+};
+
 export const config = {
   qdrant: {
     url: env("QDRANT_URL", "http://127.0.0.1:6333"),
@@ -23,10 +33,17 @@ export const config = {
     batchSize: envInt("EMBED_BATCH_SIZE", 16),
   },
   llm: {
-    provider: env("LLM_PROVIDER", "ollama") as "ollama" | "anthropic",
+    provider: parseProvider(env("LLM_PROVIDER", "ollama")),
     model: env("LLM_MODEL", "qwen3.5:35b"),
     anthropicModel: env("ANTHROPIC_MODEL", "claude-sonnet-5"),
     anthropicApiKey: env("ANTHROPIC_API_KEY", ""),
+  },
+  openrouter: {
+    url: env("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
+    apiKey: env("OPENROUTER_API_KEY", ""),
+  },
+  settings: {
+    file: env("SETTINGS_FILE", "data/settings/models.json"),
   },
   chunking: {
     strategy: parseStrategy(env("CHUNK_STRATEGY", "fixed")),
