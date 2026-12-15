@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RAG Search</title>
-<link rel="icon" href="data:,">
+<title>RAG, by hand</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   :root {
     color-scheme: light dark;
@@ -85,6 +85,9 @@
 
   #doc-link { display: inline-block; margin-bottom: 20px; color: var(--accent); overflow-wrap: anywhere; }
 
+  #links { display: flex; gap: 14px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+  #links a { color: var(--muted); }
+
   #admin { border-top: 1px solid var(--line); padding: 8px 12px; font-size: 14px; }
   #admin summary { cursor: pointer; color: var(--muted); }
   #admin form { display: grid; gap: 8px; margin-top: 8px; }
@@ -128,6 +131,10 @@
       <ul id="admin-jobs"></ul>
     </form>
   </details>
+  <nav id="links" aria-label="Project">
+    <a href="/docs/">Docs</a>
+    <a href="https://github.com/JoaquinCicetti/rag" target="_blank" rel="noopener noreferrer">Code</a>
+  </nav>
 </aside>
 <main id="doc">
   <div id="doc-inner">

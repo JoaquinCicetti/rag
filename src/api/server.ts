@@ -32,6 +32,7 @@ const HEALTH_TIMEOUT_MS = 2000;
 // Bun closes idle connections after 10s by default, far less than a local LLM takes to answer. 255 is its maximum.
 const IDLE_TIMEOUT_SECONDS = 255;
 const UI_PAGE = new URL("../ui/index.html", import.meta.url);
+const UI_ICON = new URL("../ui/favicon.svg", import.meta.url);
 
 const deps = { embedder: createEmbedder(), store: createVectorStore(), llm: createLLM() };
 
@@ -63,6 +64,11 @@ app.use("/traces/*", requireAdmin);
 app.route("/admin", createAdminRoutes(deps, links));
 
 app.get("/", async (context) => context.html(await Bun.file(UI_PAGE).text()));
+
+app.get("/favicon.svg", async (context) => {
+  const icon = await Bun.file(UI_ICON).text();
+  return context.body(icon, 200, { "content-type": "image/svg+xml" });
+});
 
 app.get("/health", async (context) => {
   const [qdrant, ollama] = await Promise.all([
