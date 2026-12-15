@@ -3,6 +3,7 @@ node_modules/
 .env.*.local
 data/uploads/*
 data/traces/
+data/settings/
 data/papers/
 data/eval/runs/
 !data/uploads/.gitkeep

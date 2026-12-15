@@ -1,11 +1,35 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { createAdminRoutes, type AdminDeps } from "../src/api/admin.ts";
 import { createAdminAccess } from "../src/api/session.ts";
 import { jsonError } from "../src/api/errors.ts";
 import { LinkQueue } from "../src/ingest/linkQueue.ts";
+import type { LLM } from "../src/generation/llm.ts";
+import type { CatalogModel } from "../src/generation/openrouterCatalog.ts";
+import { ModelSettings } from "../src/settings/modelSettings.ts";
 
 const PASSWORD = "test-password";
+const CATALOG: Array<CatalogModel> = [{ id: "acme/free-model:free", name: "Acme Free", contextLength: 8192, supportsTools: true }];
+const settingsDirs: Array<string> = [];
+
+const fakeLLM = (): LLM => ({
+  model: "fake",
+  chat: async () => ({ text: "", model: "fake" }),
+});
+
+const settingsFile = (): string => {
+  const dir = join(tmpdir(), `admin-settings-${crypto.randomUUID()}`);
+  settingsDirs.push(dir);
+  return join(dir, "models.json");
+};
+
+afterEach(async () => {
+  const dirs = settingsDirs.splice(0);
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+});
 
 interface Harness {
   app: Hono;
@@ -23,7 +47,8 @@ const harness = (password: string = PASSWORD): Harness => {
       cleared.push("ensure");
     },
   };
-  const deps: AdminDeps = { store, embedder: { dim: 4 } };
+  const models = new ModelSettings({ file: settingsFile(), envDefault: "ollama:qwen3.5:35b", hasOpenRouterKey: true, llmFor: fakeLLM });
+  const deps: AdminDeps = { store, embedder: { dim: 4 }, models, catalog: async () => CATALOG };
   const queue = new LinkQueue(async () => 2);
   const app = new Hono();
   app.use("/admin/*", createAdminAccess(password).guard);
@@ -80,5 +105,39 @@ describe("admin links", () => {
     await queue.idle();
     expect(cleared).toEqual(["clear", "ensure"]);
     expect(queue.list()).toEqual([{ url: "https://new.example", status: "done", chunks: 2 }]);
+  });
+});
+
+const putModels = (app: Hono, body: object): Response | Promise<Response> =>
+  app.request("/admin/models", {
+    method: "PUT",
+    headers: { "content-type": "application/json", authorization: `Bearer ${PASSWORD}` },
+    body: JSON.stringify(body),
+  });
+
+const getModels = (app: Hono): Response | Promise<Response> =>
+  app.request("/admin/models", { headers: { authorization: `Bearer ${PASSWORD}` } });
+
+describe("admin models", () => {
+  test("starts from the env model and lists the free catalog", async () => {
+    const { app } = harness();
+    const response = await getModels(app);
+    expect(await response.json()).toEqual({ defaultModel: "ollama:qwen3.5:35b", offered: ["ollama:qwen3.5:35b"], catalog: CATALOG });
+  });
+
+  test("saves the offered models and the default", async () => {
+    const { app } = harness();
+    const settings = { defaultModel: "openrouter:acme/free-model:free", offered: ["ollama:qwen3.5:35b", "openrouter:acme/free-model:free"] };
+    const saved = await putModels(app, settings);
+    expect(saved.status).toBe(200);
+    const response = await getModels(app);
+    expect(await response.json()).toEqual({ ...settings, catalog: CATALOG });
+  });
+
+  test("refuses a default that is not offered", async () => {
+    const { app } = harness();
+    const response = await putModels(app, { defaultModel: "openrouter:acme/other:free", offered: ["ollama:qwen3.5:35b"] });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "the default model must be one of the offered models" });
   });
 });
