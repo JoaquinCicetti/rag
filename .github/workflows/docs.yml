@@ -29,10 +29,16 @@ jobs:
       - run: bun test
       - run: bun run docs:build
 
+      - name: Put the notebook under /docs
+        run: |
+          mkdir -p site
+          cp -R docs/.vitepress/dist site/docs
+          cp scripts/site-index.html site/index.html
+
       - uses: actions/upload-artifact@v4
         with:
           name: site
-          path: docs/.vitepress/dist
+          path: site
 
   publish:
     needs: check
