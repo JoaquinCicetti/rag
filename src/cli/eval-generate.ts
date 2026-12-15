@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { config } from "../config.ts";
 import { serializeDataset } from "../eval/dataset.ts";
 import { generateQuestions } from "../eval/generate.ts";
-import { createLLM } from "../generation/llm.ts";
+import { createLLM } from "../generation/models.ts";
 import { chunkDocument } from "../ingest/chunk.ts";
 import { loadDocuments } from "../ingest/loaders.ts";
 import type { Chunk } from "../types.ts";

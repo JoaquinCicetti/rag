@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { config } from "../config.ts";
 import { createEmbedder } from "../embeddings/ollama.ts";
-import { createLLM } from "../generation/llm.ts";
+import { createLLM } from "../generation/models.ts";
 import { findTrace, readTraces } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
 import { LinkQueue } from "../ingest/linkQueue.ts";

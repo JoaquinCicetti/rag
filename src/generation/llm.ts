@@ -159,7 +159,7 @@ interface InlineToolCall {
   arguments?: unknown;
 }
 
-const isToolArguments = (value: unknown): value is ToolArguments => typeof value === "object" && value !== null;
+export const isToolArguments = (value: unknown): value is ToolArguments => typeof value === "object" && value !== null;
 
 const parseInlineCall = (json: string): InlineToolCall | undefined => {
   try {
@@ -200,7 +200,7 @@ const toAnthropicMessages = (messages: Array<ChatMessage>): Array<AnthropicMessa
   return merged;
 };
 
-const failedResponse = async (provider: string, response: Response): Promise<Error> => {
+export const failedResponse = async (provider: string, response: Response): Promise<Error> => {
   const body = await response.text();
   return new Error(`${provider} failed (${response.status}): ${body}`);
 };
@@ -287,13 +287,3 @@ export class AnthropicLLM implements LLM {
     };
   }
 }
-
-export const createLLM = (): LLM => {
-  switch (config.llm.provider) {
-    case "anthropic":
-      return new AnthropicLLM();
-    case "ollama":
-    default:
-      return new OllamaLLM();
-  }
-};

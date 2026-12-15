@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { createEmbedder } from "../embeddings/ollama.ts";
-import { createLLM } from "../generation/llm.ts";
+import { createLLM } from "../generation/models.ts";
 import { formatTrace } from "../observability/format.ts";
 import { findTrace } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
