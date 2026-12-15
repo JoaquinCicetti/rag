@@ -32,11 +32,12 @@ ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──
 | `src/generation/openrouter.ts` | OpenRouter implementation (OpenAI format) and, in `openrouterCatalog.ts`, its free models |
 | `src/generation/models.ts` | `provider:model` ids and one `LLM` per id |
 | `src/settings/modelSettings.ts` | The models offered to visitors and the default, kept in `SETTINGS_FILE` |
+| `src/ui/markdown.ts` | Parses an answer's markdown into a tree the page renders with DOM nodes, never HTML strings; served transpiled as `/markdown.js` |
 | `src/pipeline/ingest.ts` | ingest orchestration, idempotent |
 | `src/pipeline/ask.ts` | ask orchestration, citation extraction |
 | `src/cli/*` | `setup`, `ingest`, `chunks`, `ask`, `traces`, `papers` commands |
 | `src/papers/*` | paper agent, open-access sources, JATS and MathML to markdown |
-| `src/api/server.ts` | Hono: `GET /`, `GET /admin`, `GET /health`, `GET /models`, `POST /search`, `POST /ask`, `GET /documents`, `GET /documents/:sourceId`, and behind the admin password `POST /ingest`, `GET /traces` |
+| `src/api/server.ts` | Hono: `GET /`, `GET /admin`, `GET /health`, `GET /models`, `GET /markdown.js`, `POST /search`, `POST /ask`, `GET /documents`, `GET /documents/:sourceId`, and behind the admin password `POST /ingest`, `GET /traces` |
 | `src/api/admin.ts` | `GET` and `POST /admin/links`, `GET` and `PUT /admin/models` |
 | `src/api/session.ts` | admin sign-in: `POST /admin/login`, `POST /admin/logout`, `GET /admin/session`, and the guard that accepts the session cookie or a bearer token |
 | `src/ingest/remote.ts` | fetches a public link, refuses private addresses, picks the parser by content type |
