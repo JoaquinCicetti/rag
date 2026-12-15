@@ -1,0 +1,60 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun test
+      - run: bun run docs:build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: docs/.vitepress/dist
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      LAB_DEPLOY_TOKEN: ${{ secrets.LAB_DEPLOY_TOKEN }}
+    steps:
+      - name: Skip without a deploy token
+        if: env.LAB_DEPLOY_TOKEN == ''
+        run: echo "LAB_DEPLOY_TOKEN is not set, skipping"
+
+      - uses: actions/download-artifact@v4
+        if: env.LAB_DEPLOY_TOKEN != ''
+        with:
+          name: site
+          path: dist
+
+      - name: Publish to the lab
+        if: env.LAB_DEPLOY_TOKEN != ''
+        run: |
+          tar -czf site.tgz -C dist .
+          curl --fail-with-body -X PUT --data-binary @site.tgz \
+            -H "Authorization: Bearer $LAB_DEPLOY_TOKEN" \
+            https://joaquincicetti.com.ar/api/static/rag
