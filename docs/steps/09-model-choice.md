@@ -43,10 +43,17 @@ A JSON file, `SETTINGS_FILE` (`data/settings/models.json`, `/data/settings/model
 
 **The admin picks from the free catalog.** `/admin` lists OpenRouter's models whose prompt and completion both cost 0, cached for ten minutes, and accepts any other id typed by hand. An OpenRouter model can only be offered when `OPENROUTER_API_KEY` is set.
 
+**Only free OpenRouter models.** Saving the list checks every OpenRouter model against the free catalog and refuses the rest, so a typed id can't start spending money. The real cap is on OpenRouter's side: give the app its own key with a credit limit and no auto top-up.
+
+**Questions per visitor are limited.** Free models allow about 20 requests a minute and 50 a day per account (1000 with $10 of credits), and one script could use that up for everyone. `/ask` takes 5 questions a minute and 50 a day per visitor (`ASK_PER_MINUTE`, `ASK_PER_DAY`), counted in memory by `cf-connecting-ip`, and answers 429 with `retry-after` past that. The counts reset on a restart.
+
+**Visitors are told where the question goes.** With a remote model the page says the question and passages are sent to OpenRouter and the model's provider; some free providers log prompts.
+
 **The API.** `GET /models` lists the offered models and the default. `POST /ask` takes an optional `model`. `GET` and `PUT /admin/models` read and save the list.
 
 ## Open
 
+- The limit counts each visitor, not the whole server: many visitors together can still use up the daily quota.
 - Free OpenRouter models come and go. A saved model that disappears fails on ask with OpenRouter's error until the admin removes it.
 - The quality and speed of each free model against the local one is not measured yet; the evaluation step can compare them.
 

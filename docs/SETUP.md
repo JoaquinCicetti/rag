@@ -68,6 +68,7 @@ All settings live in `.env` (see `.env.example` for every key and its default). 
 - `TOP_K`, `CONTEXT_MAX_CHARS`.
 - `ADMIN_PASSWORD`: required by `/admin/*`, `/ingest` and `/traces`. Empty (the default) turns them off.
 - `ASK_ENABLED=false`: turns off `/ask` and hides the button, for a search-only server.
+- `ASK_PER_MINUTE`, `ASK_PER_DAY`: questions per visitor (5 and 50 by default, 0 turns one off). Visitors are told apart by `cf-connecting-ip`, so without Cloudflare in front everyone shares one count.
 - `REMOTE_MAX_BYTES`, `REMOTE_TIMEOUT_MS`: limits for [ingesting by link](steps/09-ingest-links.md).
 
 ## Ollama in Docker
