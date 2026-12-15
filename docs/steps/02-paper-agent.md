@@ -1,30 +1,30 @@
-# Step 2 (parcial): agente de papers open access
+# Step 2 (partial): open access papers agent
 
-Objetivo: juntar papers científicos sobre un tema y alimentar el pipeline de ingest con PDFs reales.
+Objective: gather scientific papers on a topic and feed the ingestion pipeline with real PDFs.
 
-## Decisiones
+## Decisions
 
-**Solo fuentes legales.** Búsqueda en OpenAlex (`is_oa:true`). Cada hit se marca `fulltext: yes|uncertain` con una sola consulta batch a Europe PMC, y los recuperables van primero. Para bajar se prueba en orden:
-1. El texto completo de Europe PMC (`fullTextXML`, JATS convertido a markdown). Es la fuente más confiable y da mejor texto que extraerlo de un PDF.
-2. Los PDFs de todas las `locations` de OpenAlex, arXiv y Unpaywall (requiere `CONTACT_EMAIL`).
+**Legal sources only.** Search in OpenAlex (`is_oa:true`). Each hit is marked `fulltext: yes|uncertain` with a single batch query to Europe PMC, and retrievable ones are prioritized. To fall back, try in order:
+1. The full text from Europe PMC (`fullTextXML`, JATS converted to markdown). This is the most reliable source and yields better text than extracting it from a PDF.
+2. PDFs from all `locations` in OpenAlex, arXiv, and Unpaywall (requires `CONTACT_EMAIL`).
 
-Wiley, MDPI, Elsevier y el `pdf=render` de Europe PMC devuelven 403 a scripts. No se intenta esquivarlo. Se descarta cualquier respuesta que no empiece con `%PDF`.
+Wiley, MDPI, Elsevier, and Europe PMC's `pdf=render` return 403 to scripts. We do not attempt to bypass this. Any response that does not start with `%PDF` is discarded.
 
-**Agente con tool calling.** `LLM.chat` acepta `tools` y devuelve `toolCalls`, mapeado a `/api/chat` de Ollama y a `tool_use`/`tool_result` de Anthropic. Dos tools: `search_papers(query)` y `download_paper(doi)`. El loop corta al llegar a `--max` papers o a `PAPERS_MAX_STEPS`.
+**Agent with tool calling.** `LLM.chat` accepts `tools` and returns `toolCalls`, mapped to Ollama's `/api/chat` and Anthropic's `tool_use`/`tool_result`. Two tools: `search_papers(query)` and `download_paper(doi)`. The loop stops upon reaching `--max` papers or `PAPERS_MAX_STEPS`.
 
-**Guardas para modelos chicos.** `llama3.1` 8B tiende a narrar descargas sin llamar la tool y a repetir la misma búsqueda. Por eso:
-- si responde texto sin llegar al objetivo, se le recuerda cuántos papers tiene realmente;
-- las búsquedas repetidas se rechazan y solo se devuelven hits nuevos;
-- se deduplica por DOI y por título (preprint y versión publicada).
+**Guards for small models.** `llama3.1` 8B tends to narrate downloads without calling the tool and repeats the same search. Therefore:
+- if it responds with text without reaching the goal, remind it of how many papers it actually has;
+- repeated searches are rejected and only new hits are returned;
+- deduplication is performed by DOI and by title (preprint and published version).
 
-**Modelo.** Con `llama3.1` 8B una corrida de 5 papers sobre "Imidazoles" bajó 2/5 (uno fuera de tema) en 277 s. Con `qwen3.5:35b` (mixture-of-experts, con soporte de tools) bajó 5/5 relevantes en 5 pasos y 73 s, así que pasó a ser el default. Las guardas quedan para modelos chicos.
+**Model.** With `llama3.1` 8B, a run of 5 papers on "Imidazoles" downloaded 2/5 (one off-topic) in 277 s. With `qwen3.5:35b` (mixture-of-experts, with tool support), it downloaded 5/5 relevant ones in 5 steps and 73 s, so it became the default. The guards remain for small models.
 
-**Thinking.** `qwen3.5` piensa por defecto. `ask` manda `think: false`: con el contexto ya recuperado no hace falta, y la respuesta bajó de 96 s (3.932 tokens) a 16 s (165 tokens). El agente lo deja activado.
+**Thinking.** `qwen3.5` thinks by default. `ask` sends `think: false`: with the context already retrieved, this is unnecessary, and the response dropped from 96 s (3,932 tokens) to 16 s (165 tokens). The agent leaves it enabled.
 
-**PDF loader.** `unpdf` extrae el texto con las páginas unidas. El título sale del nombre de archivo (`<año>-<slug-del-título>.pdf`). La metadata de página se agregó después, ver [ingestion y chunking](02-ingestion-chunking.md).
+**PDF loader.** `unpdf` extracts text with pages merged. The title comes from the filename (`<year>-<title-slug>.pdf`). Page metadata was added later; see [ingestion and chunking](02-ingestion-chunking.md).
 
-**Observabilidad.** Cada corrida es un trace `papers`: un span `llm` por paso (tokens y tools pedidas) y un span `tool` por llamada (argumentos y resultado).
+**Observability.** Each run is a `papers` trace: one `llm` span per step (tokens and tools requested) and one `tool` span per call (arguments and result).
 
-## Requisitos
+## Requirements
 
-Bun >= 1.4. Bun 1.2.4 tiene un segfault con algunos PDFs dentro de pdf.js.
+Bun >= 1.4. Bun 1.2.4 has a segfault with some PDFs inside pdf.js.

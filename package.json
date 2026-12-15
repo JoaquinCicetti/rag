@@ -21,6 +21,9 @@
     "eval:generate": "bun src/cli/eval-generate.ts",
     "dev": "bun --watch src/api/server.ts",
     "start": "bun src/api/server.ts",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
@@ -36,6 +39,7 @@
     "@types/bun": "^1.2.4",
     "eslint": "^10.12.0",
     "typescript": "^5.7.0",
-    "typescript-eslint": "^8.71.1"
+    "typescript-eslint": "^8.71.1",
+    "vitepress": "^1.6.4"
   }
 }
