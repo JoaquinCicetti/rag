@@ -7,5 +7,7 @@ data/papers/
 data/eval/runs/
 !data/uploads/.gitkeep
 dist/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
 *.log
 .DS_Store

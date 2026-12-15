@@ -1,148 +1,148 @@
-# Plan de desarrollo: RAG productivo para LLMs
+# Development Plan: Production RAG for LLMs
 
-Roadmap práctico para pasar de un RAG implementado desde cero a un sistema robusto, evaluable y preparado para producción.
+Practical roadmap to move from a RAG implemented from scratch to a robust, evaluable, and production-ready system.
 
-Estado: `[x]` hecho · `[~]` en progreso · `[ ]` pendiente. Cada paso tiene sus notas de diseño en `docs/steps/`.
+Status: `[x]` done · `[~]` in progress · `[ ]` pending. Each step has its design notes in `docs/steps/`.
 
-## 1. RAG mínimo viable — `[x]` ([notas](steps/01-mvp.md))
+## 1. Minimum Viable RAG — `[x]` ([notes](steps/01-mvp.md))
 
-- [x] Implementar ingestion de documentos.
-- [x] Implementar chunking básico.
-- [x] Generar embeddings.
-- [x] Guardar embeddings y metadata en una vector database.
-- [x] Implementar similarity search.
-- [x] Construir el contexto a partir de los chunks recuperados.
-- [x] Enviar contexto + pregunta al LLM.
-- [x] Devolver respuesta con sources/citations.
+- [x] Implement document ingestion.
+- [x] Implement basic chunking.
+- [x] Generate embeddings.
+- [x] Save embeddings and metadata to a vector database.
+- [x] Implement similarity search.
+- [x] Build context from retrieved chunks.
+- [x] Send context + question to the LLM.
+- [x] Return answer with sources/citations.
 
-Tecnologías: Bun + TypeScript + Docker + Qdrant + Ollama. No usar LangChain/LlamaIndex todavía: implementar el pipeline manualmente para entender cada pieza.
+Technologies: Bun + TypeScript + Docker + Qdrant + Ollama. Do not use LangChain/LlamaIndex yet: implement the pipeline manually to understand each piece.
 
-## 2. Ingestion y chunking serio — `[x]` ([notas](steps/02-ingestion-chunking.md), [agente de papers](steps/02-paper-agent.md))
+## 2. Serious Ingestion and Chunking — `[x]` ([notes](steps/02-ingestion-chunking.md), [paper agent](steps/02-paper-agent.md))
 
-- [x] Soportar Markdown, TXT, PDF, HTML y DOCX.
-- [x] Comparar fixed-size chunking.
-- [x] Comparar chunking por párrafos.
-- [x] Comparar chunking por headings/secciones.
-- [x] Experimentar con chunks semánticos.
-- [x] Agregar overlap cuando corresponda.
-- [x] Guardar metadata: documento, sección, página, título, posición y source ID.
-- [x] Diseñar IDs estables para poder rastrear cada chunk hasta su fuente original.
+- [x] Support Markdown, TXT, PDF, HTML, and DOCX.
+- [x] Compare fixed-size chunking.
+- [x] Compare paragraph-based chunking.
+- [x] Compare heading/section-based chunking.
+- [x] Experiment with semantic chunks.
+- [x] Add overlap where appropriate.
+- [x] Save metadata: document, section, page, title, position, and source ID.
+- [x] Design stable IDs to trace each chunk back to its original source.
 
-La comparación de este paso es estructural (tamaños y fronteras, `bun run chunks`). Cuál recupera mejor se mide en el paso 7.
+The comparison in this step is structural (sizes and boundaries, `bun run chunks`). Which one retrieves better is measured in step 7.
 
-## 3. Retrieval avanzado — `[ ]`
+## 3. Advanced Retrieval — `[ ]`
 
-- [ ] Implementar vector search.
-- [ ] Implementar búsqueda lexical/keyword (por ejemplo BM25).
-- [ ] Combinar vector + keyword en hybrid search.
-- [ ] Experimentar con diferentes top-k.
-- [ ] Agregar filtros por metadata.
-- [ ] Agregar re-ranking de los resultados.
-- [ ] Medir por separado la calidad del retrieval y la calidad de la respuesta.
+- [ ] Implement vector search.
+- [ ] Implement lexical/keyword search (e.g., BM25).
+- [ ] Combine vector + keyword in hybrid search.
+- [ ] Experiment with different top-k values.
+- [ ] Add metadata filters.
+- [ ] Add re-ranking of results.
+- [ ] Measure retrieval quality separately from answer quality.
 
-## 4. Query understanding — `[ ]`
+## 4. Query Understanding — `[ ]`
 
-- [ ] Implementar query rewriting.
-- [ ] Resolver referencias de conversaciones anteriores.
-- [ ] Experimentar con multi-query retrieval.
-- [ ] Separar preguntas complejas en subpreguntas cuando sea necesario.
-- [ ] Comparar query original vs. query transformada y medir cuál recupera mejor.
+- [ ] Implement query rewriting.
+- [ ] Resolve references to previous conversation turns.
+- [ ] Experiment with multi-query retrieval.
+- [ ] Split complex questions into sub-questions when necessary.
+- [ ] Compare original query vs. transformed query and measure which retrieves better.
 
-## 5. Context engineering — `[ ]`
+## 5. Context Engineering — `[ ]`
 
-- [ ] Crear un Context Builder dedicado.
-- [ ] Experimentar con cantidad y tamaño de chunks.
-- [ ] Eliminar contexto redundante.
-- [ ] Ordenar los chunks por relevancia o estructura.
-- [ ] Incluir metadata útil en el contexto.
-- [ ] Controlar límites de tokens.
-- [ ] Diseñar instrucciones para que el LLM responda solamente con evidencia recuperada.
-- [ ] Definir comportamiento explícito para "no hay suficiente información".
+- [ ] Create a dedicated Context Builder.
+- [ ] Experiment with chunk quantity and size.
+- [ ] Remove redundant context.
+- [ ] Order chunks by relevance or structure.
+- [ ] Include useful metadata in the context.
+- [ ] Control token limits.
+- [ ] Design instructions for the LLM to answer only with retrieved evidence.
+- [ ] Define explicit behavior for "not enough information".
 
-## 6. Grounded answers y citations — `[ ]`
+## 6. Grounded Answers and Citations — `[ ]`
 
-- [ ] Cada chunk debe tener una referencia identificable.
-- [ ] Devolver source, documento, sección y/o página.
-- [ ] Permitir que el usuario navegue desde una afirmación hasta su fuente.
-- [ ] Detectar respuestas que no están respaldadas por el contexto.
-- [ ] Evitar que el sistema invente información cuando el retrieval es insuficiente.
+- [ ] Each chunk must have an identifiable reference.
+- [ ] Return source, document, section, and/or page.
+- [ ] Allow the user to navigate from a claim to its source.
+- [ ] Detect answers not supported by the context.
+- [ ] Prevent the system from inventing information when retrieval is insufficient.
 
-## 7. Evaluation — `[ ]`
+## 7. Evaluation — `[~]` (retrieval advanced, [notes](steps/07-evaluation.md))
 
-- [ ] Crear un dataset de preguntas reales.
-- [ ] Definir expected answers y/o expected sources.
-- [ ] Medir retrieval quality por separado de generation quality.
-- [ ] Evaluar recall@k y precision@k.
-- [ ] Medir faithfulness/groundedness de las respuestas.
-- [ ] Comparar estrategias de chunking, embeddings, top-k y re-ranking.
-- [ ] Automatizar los experimentos para poder comparar versiones del pipeline.
-- [ ] Crear un pequeño benchmark que corra cada vez que cambies el sistema.
+- [~] Create a dataset of real questions. (synthetic, needs manual curation)
+- [x] Define expected answers and/or expected sources.
+- [ ] Measure retrieval quality separately from generation quality.
+- [x] Evaluate recall@k and precision@k.
+- [ ] Measure faithfulness/groundedness of answers.
+- [ ] Compare chunking, embeddings, top-k, and re-ranking strategies.
+- [ ] Automate experiments to compare pipeline versions.
+- [ ] Create a small benchmark that runs whenever the system changes.
 
-## 8. Observability y debugging — `[~]` (tracing básico adelantado)
+## 8. Observability and Debugging — `[~]` (basic tracing advanced)
 
-- [ ] Trazar cada request de punta a punta.
-- [ ] Registrar query rewriting.
-- [x] Registrar embedding model.
-- [ ] Registrar búsquedas vectoriales y lexicales.
-- [x] Registrar resultados del retrieval.
-- [ ] Registrar re-ranking.
-- [x] Registrar contexto final enviado al LLM.
-- [~] Registrar modelo, tokens, costo y latencia. (tokens, cache y latencia listos; falta costo)
-- [x] Medir latencia por etapa.
-- [ ] Construir una vista para inspeccionar por qué una respuesta fue generada.
+- [ ] Trace each request from end to end.
+- [ ] Log query rewriting.
+- [x] Log embedding model usage.
+- [ ] Log vector and lexical searches.
+- [x] Log retrieval results.
+- [ ] Log re-ranking.
+- [x] Log final context sent to the LLM.
+- [~] Log model, tokens, cost, and latency. (tokens, cache, and latency ready; cost pending)
+- [x] Measure latency per stage.
+- [ ] Build a view to inspect why an answer was generated.
 
-## 9. Production architecture — `[ ]`
+## 9. Production Architecture — `[ ]`
 
-- [ ] Separar ingestion, retrieval y generation como componentes independientes.
-- [ ] Crear un ingestion worker/background job.
-- [ ] Agregar procesamiento asíncrono de documentos.
-- [ ] Agregar versionado de documentos e índices.
-- [ ] Agregar re-indexación.
-- [ ] Agregar caching donde tenga sentido.
-- [ ] Manejar errores, retries y timeouts.
-- [ ] Agregar autenticación y aislamiento de datos por tenant.
-- [ ] Preparar escalabilidad horizontal.
+- [ ] Separate ingestion, retrieval, and generation as independent components.
+- [ ] Create an ingestion worker/background job.
+- [ ] Add asynchronous document processing.
+- [ ] Add document and index versioning.
+- [ ] Add re-indexing.
+- [ ] Add caching where it makes sense.
+- [ ] Handle errors, retries, and timeouts.
+- [ ] Add authentication and data isolation per tenant.
+- [ ] Prepare for horizontal scalability.
 
 ## 10. Agentic RAG — `[ ]`
 
-- [ ] Agregar tools como search_documents, get_document y get_section.
-- [ ] Permitir que el modelo decida cuándo necesita buscar.
-- [ ] Permitir múltiples pasos de retrieval.
-- [ ] Combinar RAG con herramientas externas cuando corresponda.
-- [ ] Implementar planificación para preguntas complejas.
-- [ ] Agregar límites de pasos, timeouts y controles contra loops.
+- [ ] Add tools like `search_documents`, `get_document`, and `get_section`.
+- [ ] Allow the model to decide when it needs to search.
+- [ ] Allow multiple retrieval steps.
+- [ ] Combine RAG with external tools where appropriate.
+- [ ] Implement planning for complex questions.
+- [ ] Add step limits, timeouts, and controls against loops.
 
-## 11. Proyecto final — `[ ]`
+## 11. Final Project — `[ ]`
 
-Construir una plataforma tipo "Knowledge AI":
+Build a "Knowledge AI" platform:
 
-- [ ] Upload de documentos.
-- [ ] Procesamiento automático.
-- [ ] Indexación.
-- [ ] Chat sobre los documentos.
+- [ ] Document upload.
+- [ ] Automatic processing.
+- [ ] Indexing.
+- [ ] Chat over documents.
 - [ ] Hybrid retrieval + re-ranking.
-- [ ] Citations navegables.
-- [ ] Conversaciones con memoria.
-- [ ] Dashboard de retrieval y traces.
-- [ ] Dataset de evaluación + benchmark automático.
-- [ ] Versionado de índices.
-- [ ] Multi-tenant.
-- [ ] API pública.
-- [ ] Deploy con Docker y una arquitectura cloud.
+- [ ] Navigable citations.
+- [ ] Conversations with memory.
+- [ ] Retrieval and traces dashboard.
+- [ ] Evaluation dataset + automated benchmark.
+- [ ] Index versioning.
+- [ ] Multi-tenant support.
+- [ ] Public API.
+- [ ] Deploy with Docker and a cloud architecture.
 
 ## Stack
 
-| Capa | Elección | Estado |
+| Layer | Choice | Status |
 | --- | --- | --- |
-| Backend | Bun + TypeScript | en uso |
-| API | Hono | en uso |
-| Vector DB | Qdrant (Docker) | en uso |
-| LLM local | Ollama (`qwen3.5:35b`) | en uso |
-| Embeddings | Ollama (`bge-m3`, multilingüe, 1024 dims) | en uso |
-| Storage de archivos | MinIO (S3-compatible, Docker) | levantado, sin uso hasta el paso 9 |
-| Database | PostgreSQL (Docker) | levantado, sin uso hasta el paso 9 |
-| Infra | Docker Compose | en uso |
+| Backend | Bun + TypeScript | in use |
+| API | Hono | in use |
+| Vector DB | Qdrant (Docker) | in use |
+| Local LLM | Ollama (`qwen3.5:35b`) | in use |
+| Embeddings | Ollama (`bge-m3`, multilingual, 1024 dims) | in use |
+| File Storage | MinIO (S3-compatible, Docker) | up, unused until step 9 |
+| Database | PostgreSQL (Docker) | up, unused until step 9 |
+| Infra | Docker Compose | in use |
 
-## Regla de aprendizaje
+## Learning Rule
 
-Primero implementar cada componente manualmente. Recién después introducir frameworks como LangChain, LlamaIndex u otros y comparar qué problemas resuelven y qué abstracciones agregan.
+First, implement each component manually. Only then introduce frameworks like LangChain, LlamaIndex, or others and compare what problems they solve and what abstractions they add.
