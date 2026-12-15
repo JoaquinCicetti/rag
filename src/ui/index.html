@@ -34,6 +34,7 @@
     background: var(--bg);
     font-size: 13px;
   }
+  #model-note { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
   #status { align-self: center; color: var(--muted); font-size: 13px; }
 
   #list { flex: 1; overflow-y: auto; padding: 8px; min-height: 0; }
@@ -80,6 +81,7 @@
   <form id="form">
     <input id="query" type="search" placeholder="Search the documents…" aria-label="Search query" autofocus>
     <select id="model" aria-label="Model that answers" hidden></select>
+    <span id="model-note" hidden>Models other than the local one run outside this server.</span>
     <span id="status" role="status"></span>
     <button class="action primary" type="submit" id="search">Search</button>
     <button class="action" type="button" id="ask" title="Answer with the chosen model. Slower than search.">Ask</button>
@@ -241,7 +243,7 @@
     timer = setInterval(tick, 1000);
     const model = $("model").value;
     const isLocal = model === "" || model.startsWith("ollama:");
-    showNotice(isLocal ? "The local model can take a minute or more." : "Waiting for the answer…");
+    showNotice(isLocal ? "The local model can take a minute or more." : "Your question and the matching passages are sent to OpenRouter and the model's provider.");
     try {
       const answer = await request("/ask", model ? { question, model } : { question });
       if (ticket !== latestRequest) return;
@@ -351,7 +353,10 @@
     const models = await response?.json().catch(() => undefined);
     if (!models?.offered) return;
     $("model").replaceChildren(...models.offered.map((choice) => modelOption(choice, models.default)));
-    $("model").hidden = models.offered.length < 2;
+    const hasChoice = models.offered.length > 1;
+    const hasRemote = models.offered.some((choice) => choice.provider !== "ollama");
+    $("model").hidden = !hasChoice;
+    $("model-note").hidden = !hasChoice || !hasRemote;
   };
 
   applyServerSettings();
