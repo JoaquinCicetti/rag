@@ -12,9 +12,10 @@ interface Loaded {
   pages?: Array<PageSpan>;
 }
 
-type Loader = (path: string) => Promise<Loaded>;
+type Parser = (bytes: Uint8Array) => Promise<Loaded>;
 
 const PAGE_SEPARATOR = "\n\n";
+const decoder = new TextDecoder();
 
 const normalize = (text: string): string => text.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
 
@@ -31,39 +32,38 @@ export const joinPages = (pageTexts: Array<string>): Required<Pick<Loaded, "text
   return { text, pages };
 };
 
-const loadPlain: Loader = async (path) => ({ text: normalize(await Bun.file(path).text()) });
+const parsePlain: Parser = async (bytes) => ({ text: normalize(decoder.decode(bytes)) });
 
-const loadPdf: Loader = async (path) => {
-  const bytes = await Bun.file(path).bytes();
+const parsePdf: Parser = async (bytes) => {
   const pdf = await getDocumentProxy(bytes);
   const extracted = await extractText(pdf, { mergePages: false });
   return joinPages(extracted.text);
 };
 
-const loadHtml: Loader = async (path) => {
-  const html = await htmlToMarkdown(await Bun.file(path).text());
+const parseHtml: Parser = async (bytes) => {
+  const html = await htmlToMarkdown(decoder.decode(bytes));
   return { text: normalize(html.markdown), title: html.title };
 };
 
-const loadDocx: Loader = async (path) => {
-  const converted = await mammoth.convertToHtml({ path });
+const parseDocx: Parser = async (bytes) => {
+  const converted = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
   const html = await htmlToMarkdown(converted.value);
   return { text: normalize(html.markdown) };
 };
 
-const LOADERS: Record<string, Loader> = {
-  ".md": loadPlain,
-  ".markdown": loadPlain,
-  ".txt": loadPlain,
-  ".pdf": loadPdf,
-  ".html": loadHtml,
-  ".htm": loadHtml,
-  ".docx": loadDocx,
+const PARSERS: Record<string, Parser> = {
+  ".md": parsePlain,
+  ".markdown": parsePlain,
+  ".txt": parsePlain,
+  ".pdf": parsePdf,
+  ".html": parseHtml,
+  ".htm": parseHtml,
+  ".docx": parseDocx,
 };
 
 const HEADING_FORMATS = new Set([".md", ".markdown", ".html", ".htm", ".docx"]);
 
-export const SUPPORTED_EXTENSIONS = new Set(Object.keys(LOADERS));
+export const SUPPORTED_EXTENSIONS = new Set(Object.keys(PARSERS));
 
 const isSupported = (path: string): boolean => SUPPORTED_EXTENSIONS.has(extname(path).toLowerCase());
 
@@ -86,10 +86,32 @@ export const listSourceFiles = async (root: string): Promise<Array<string>> => {
   return files.sort();
 };
 
-const titleFor = (loaded: Loaded, path: string): string => {
-  const extension = extname(path).toLowerCase();
-  const heading = HEADING_FORMATS.has(extension) ? loaded.text.match(/^#\s+(.+)$/m)?.[1]?.trim() : undefined;
-  return heading || loaded.title || basename(path, extension);
+export interface RawSource {
+  sourcePath: string;
+  extension: string;
+  fallbackTitle: string;
+  bytes: Uint8Array;
+}
+
+const titleFor = (loaded: Loaded, source: RawSource): string => {
+  const heading = HEADING_FORMATS.has(source.extension) ? loaded.text.match(/^#\s+(.+)$/m)?.[1]?.trim() : undefined;
+  return heading || loaded.title || source.fallbackTitle;
+};
+
+export const parseSource = async (source: RawSource): Promise<Document | undefined> => {
+  const parse = PARSERS[source.extension];
+  if (!parse) throw new Error(`unsupported format "${source.extension}"`);
+  const loaded = await parse(source.bytes);
+  if (loaded.text.trim().length === 0) return undefined;
+  return {
+    sourceId: sourceIdFor(source.sourcePath),
+    sourcePath: source.sourcePath,
+    title: titleFor(loaded, source),
+    text: loaded.text,
+    format: source.extension.slice(1),
+    contentHash: sha256(loaded.text),
+    ...(loaded.pages ? { pages: loaded.pages } : {}),
+  };
 };
 
 export const loadDocuments = async (root: string): Promise<Array<Document>> => {
@@ -102,18 +124,13 @@ export const loadDocuments = async (root: string): Promise<Array<Document>> => {
   const documents: Array<Document> = [];
   for (const file of files) {
     const extension = extname(file).toLowerCase();
-    const loaded = await LOADERS[extension]!(file);
-    if (loaded.text.trim().length === 0) continue;
-    const sourcePath = relative(base, file).replace(/\\/g, "/");
-    documents.push({
-      sourceId: sourceIdFor(sourcePath),
-      sourcePath,
-      title: titleFor(loaded, file),
-      text: loaded.text,
-      format: extension.slice(1),
-      contentHash: sha256(loaded.text),
-      ...(loaded.pages ? { pages: loaded.pages } : {}),
+    const document = await parseSource({
+      sourcePath: relative(base, file).replace(/\\/g, "/"),
+      extension,
+      fallbackTitle: basename(file, extension),
+      bytes: await Bun.file(file).bytes(),
     });
+    if (document) documents.push(document);
   }
   return documents;
 };

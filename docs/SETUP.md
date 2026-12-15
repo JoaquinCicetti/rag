@@ -42,14 +42,14 @@ bun run dev                          # HTTP API on :3000
 | MinIO API | http://127.0.0.1:9000 | bucket `documents` created automatically |
 | MinIO console | http://127.0.0.1:9001 | `minioadmin` / `minioadmin` |
 | Ollama | http://127.0.0.1:11434 | native, or docker profile |
-| RAG API | http://127.0.0.1:3000 | `bun run dev` |
+| RAG API and search UI | http://127.0.0.1:3000 | `bun run dev`. Local only unless `API_HOST` is set. Ingesting and traces need `ADMIN_PASSWORD` |
 
 ## Everyday commands
 
 | Command | What it does |
 | --- | --- |
 | `bun run infra:up` / `infra:down` | start / stop containers, keep data |
-| `bun run infra:reset` | **destroys all volumes** and re-bootstraps from scratch |
+| `bun run infra:reset` | **destroys all volumes, deletes downloaded papers** (`*.md` and `*.pdf` directly in `PAPERS_DIR`) and re-bootstraps. Traces and `data/uploads` are kept |
 | `bun run infra:ps` / `infra:logs` | status / tail logs |
 | `bun run models:pull` | pull the embedding + LLM models |
 | `bun run ingest <path> [--strategy heading]` | index a file or directory (`.md`, `.txt`, `.pdf`, `.html`, `.docx`) |
@@ -65,6 +65,9 @@ All settings live in `.env` (see `.env.example` for every key and its default). 
 - `LLM_PROVIDER=ollama|anthropic`, `LLM_MODEL`, `ANTHROPIC_API_KEY`.
 - `CHUNK_STRATEGY=fixed|paragraph|heading|semantic`, `CHUNK_SIZE`, `CHUNK_OVERLAP`. `semantic` embeds every sentence at ingest, so it is much slower.
 - `TOP_K`, `CONTEXT_MAX_CHARS`.
+- `ADMIN_PASSWORD`: required by `/admin/*`, `/ingest` and `/traces`. Empty (the default) turns them off.
+- `ASK_ENABLED=false`: turns off `/ask` and hides the button, for a search-only server.
+- `REMOTE_MAX_BYTES`, `REMOTE_TIMEOUT_MS`: limits for [ingesting by link](steps/09-ingest-links.md).
 
 ## Ollama in Docker
 

@@ -41,7 +41,14 @@ export const config = {
     maxChars: envInt("CONTEXT_MAX_CHARS", 12000),
   },
   api: {
+    host: env("API_HOST", "127.0.0.1"),
     port: envInt("PORT", 3000),
+    adminPassword: env("ADMIN_PASSWORD", ""),
+    askEnabled: env("ASK_ENABLED", "true") !== "false",
+  },
+  remote: {
+    maxBytes: envInt("REMOTE_MAX_BYTES", 20_000_000),
+    timeoutMs: envInt("REMOTE_TIMEOUT_MS", 30_000),
   },
   papers: {
     dir: env("PAPERS_DIR", "data/papers"),

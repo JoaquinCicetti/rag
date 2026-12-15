@@ -21,6 +21,10 @@ Wiley, MDPI, Elsevier, and Europe PMC's `pdf=render` return 403 to scripts. We d
 
 **Thinking.** `qwen3.5` thinks by default. `ask` sends `think: false`: with the context already retrieved, this is unnecessary, and the response dropped from 96 s (3,932 tokens) to 16 s (165 tokens). The agent leaves it enabled.
 
+**Tables and equations.** `jatsToMarkdown` keeps tables (`a | b` rows) and formulas (TeX or MathML), and leaves a marker when one exists only as an image. Without this, a paper on isotherms lost exactly its equations and coefficients. PDFs are still plain text, so tables and equations there can come out scrambled.
+
+**Publisher PDFs.** Outside biomedicine almost no paper is in PMC. So results are marked `yes` (PMC or arXiv), `pdf` (there is a link, but the publisher may block it) or `uncertain`, and the agent tries `pdf` instead of discarding them.
+
 **PDF loader.** `unpdf` extracts text with pages merged. The title comes from the filename (`<year>-<title-slug>.pdf`). Page metadata was added later; see [ingestion and chunking](02-ingestion-chunking.md).
 
 **Observability.** Each run is a `papers` trace: one `llm` span per step (tokens and tools requested) and one `tool` span per call (arguments and result).
