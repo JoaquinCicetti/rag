@@ -30,6 +30,12 @@
   #jobs li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
   .job-status { display: block; color: var(--muted); font-size: 13px; }
   .job-status.failed { color: var(--error); }
+  #models-section { margin-top: 40px; }
+  #offered { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  #offered li { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  #offered label { display: flex; gap: 8px; align-items: center; flex: 1; font-weight: 400; overflow-wrap: anywhere; }
+  #offered input { width: auto; }
+  .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
 </style>
 </head>
 <body>
@@ -73,6 +79,24 @@
       <span class="status" id="links-status" role="status"></span>
     </form>
     <ul id="jobs"></ul>
+
+    <section id="models-section">
+      <h1>Models</h1>
+      <p class="lead">Visitors pick one of these models for each answer. The checked one answers when they don't choose.</p>
+      <form id="models">
+        <ul id="offered"></ul>
+        <label>Add a model
+          <input id="model-id" list="catalog" placeholder="openrouter:meta-llama/llama-3.3-70b-instruct:free" autocomplete="off">
+          <span class="hint" id="catalog-hint"></span>
+        </label>
+        <datalist id="catalog"></datalist>
+        <div class="row">
+          <button class="action" type="button" id="add-model">Add</button>
+          <button class="action primary" type="submit" id="save-models">Save models</button>
+        </div>
+        <span class="status" id="models-status" role="status"></span>
+      </form>
+    </section>
   </section>
 
   <p class="notice" id="disabled-view" hidden>The admin is turned off on this server: no ADMIN_PASSWORD is set.</p>
@@ -82,9 +106,10 @@
   const $ = (id) => document.getElementById(id);
   let jobTimer;
 
-  const request = async (path, body) => {
+  const request = async (path, body, method) => {
     const headers = body ? { "content-type": "application/json" } : {};
-    const response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
+    const verb = method || (body ? "POST" : "GET");
+    const response = await fetch(path, { method: verb, headers, body: body ? JSON.stringify(body) : undefined });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const failure = new Error(data.error || `Request failed (${response.status})`);
@@ -135,9 +160,86 @@
     }
   };
 
+  let models = { defaultModel: "", offered: [] };
+
+  const modelRow = (id) => {
+    const row = document.createElement("li");
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "default-model";
+    radio.checked = id === models.defaultModel;
+    radio.addEventListener("change", () => { models.defaultModel = id; });
+    label.append(radio, id);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "action";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      models.offered = models.offered.filter((offered) => offered !== id);
+      if (models.defaultModel === id) models.defaultModel = models.offered[0] || "";
+      renderModels();
+    });
+    row.append(label, remove);
+    return row;
+  };
+
+  const renderModels = () => {
+    $("offered").replaceChildren(...models.offered.map(modelRow));
+  };
+
+  const catalogOption = (model) => {
+    const option = document.createElement("option");
+    option.value = `openrouter:${model.id}`;
+    const tools = model.supportsTools ? ", tools" : "";
+    option.label = `${model.name} (${Math.round(model.contextLength / 1000)}k${tools})`;
+    return option;
+  };
+
+  const catalogHint = (data) => {
+    if (data.catalogError) return `Could not load the OpenRouter catalog: ${data.catalogError}`;
+    if (data.catalog.length === 0) return "Type a model id like ollama:qwen3.5:35b. Set OPENROUTER_API_KEY to pick free OpenRouter models.";
+    return `${data.catalog.length} free OpenRouter models to pick from, or type any provider:model id.`;
+  };
+
+  const loadModels = async () => {
+    try {
+      const data = await request("/admin/models");
+      models = { defaultModel: data.defaultModel, offered: data.offered };
+      $("catalog").replaceChildren(...data.catalog.map(catalogOption));
+      $("catalog-hint").textContent = catalogHint(data);
+      renderModels();
+    } catch (error) {
+      if (error.status === 401) return showLogin();
+      setStatus("models-status", error.message, true);
+    }
+  };
+
+  const addModel = () => {
+    const id = $("model-id").value.trim();
+    if (!id) return;
+    if (!models.offered.includes(id)) models.offered = [...models.offered, id];
+    if (!models.defaultModel) models.defaultModel = id;
+    $("model-id").value = "";
+    renderModels();
+  };
+
+  const saveModels = async () => {
+    setStatus("models-status", "Saving…");
+    try {
+      models = await request("/admin/models", models, "PUT");
+      renderModels();
+      setStatus("models-status", "Saved.");
+    } catch (error) {
+      if (error.status === 401) return showLogin();
+      setStatus("models-status", error.message, true);
+    }
+  };
+
   const showPanel = () => {
     show("panel-view");
     followJobs();
+    loadModels();
   };
 
   const submitLinks = async (replace) => {
@@ -176,6 +278,19 @@
   });
 
   $("replace").addEventListener("click", () => submitLinks(true));
+
+  $("add-model").addEventListener("click", addModel);
+
+  $("model-id").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    addModel();
+  });
+
+  $("models").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveModels();
+  });
 
   $("sign-out").addEventListener("click", async () => {
     await request("/admin/logout", {});

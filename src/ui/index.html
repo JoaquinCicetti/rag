@@ -26,6 +26,14 @@
     border-radius: 6px;
     background: var(--bg);
   }
+  #model {
+    grid-column: 1 / -1;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    font-size: 13px;
+  }
   #status { align-self: center; color: var(--muted); font-size: 13px; }
 
   #list { flex: 1; overflow-y: auto; padding: 8px; min-height: 0; }
@@ -71,9 +79,10 @@
 <aside id="side">
   <form id="form">
     <input id="query" type="search" placeholder="Search the documents…" aria-label="Search query" autofocus>
+    <select id="model" aria-label="Model that answers" hidden></select>
     <span id="status" role="status"></span>
     <button class="action primary" type="submit" id="search">Search</button>
-    <button class="action" type="button" id="ask" title="Answer with the local LLM. Slower.">Ask</button>
+    <button class="action" type="button" id="ask" title="Answer with the chosen model. Slower than search.">Ask</button>
   </form>
   <div id="list"></div>
 </aside>
@@ -230,9 +239,11 @@
     const tick = () => setStatus(`Asking the model… ${Math.round((Date.now() - startedAt) / 1000)}s`);
     tick();
     timer = setInterval(tick, 1000);
-    showNotice("The local model can take a minute or more.");
+    const model = $("model").value;
+    const isLocal = model === "" || model.startsWith("ollama:");
+    showNotice(isLocal ? "The local model can take a minute or more." : "Waiting for the answer…");
     try {
-      const answer = await request("/ask", { question });
+      const answer = await request("/ask", model ? { question, model } : { question });
       if (ticket !== latestRequest) return;
       const sources = answer.citations.map((citation) => passageButton(
         `[${citation.n}] ${citation.title}`,
@@ -328,7 +339,23 @@
     if (health?.askEnabled === false) $("ask").hidden = true;
   };
 
+  const modelOption = (choice, defaultId) => {
+    const option = element("option", "", `${choice.model} · ${choice.provider}`);
+    option.value = choice.id;
+    option.selected = choice.id === defaultId;
+    return option;
+  };
+
+  const loadModels = async () => {
+    const response = await fetch("/models").catch(() => undefined);
+    const models = await response?.json().catch(() => undefined);
+    if (!models?.offered) return;
+    $("model").replaceChildren(...models.offered.map((choice) => modelOption(choice, models.default)));
+    $("model").hidden = models.offered.length < 2;
+  };
+
   applyServerSettings();
+  loadModels();
   loadDocuments();
 </script>
 </body>
