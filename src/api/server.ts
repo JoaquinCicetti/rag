@@ -38,6 +38,7 @@ const IDLE_TIMEOUT_SECONDS = 255;
 const UI_FILES = new URL("../ui/", import.meta.url);
 
 const uiFile = (name: string): Promise<string> => Bun.file(new URL(name, UI_FILES)).text();
+const transpiler = new Bun.Transpiler({ loader: "ts" });
 
 const models = createModelSettings();
 const deps = { embedder: createEmbedder(), store: createVectorStore() };
@@ -78,6 +79,12 @@ app.get("/", async (context) => context.html(await uiFile("index.html")));
 app.get("/theme.css", async (context) => {
   const styles = await uiFile("theme.css");
   return context.body(styles, 200, { "content-type": "text/css; charset=utf-8" });
+});
+
+app.get("/markdown.js", async (context) => {
+  const source = await uiFile("markdown.ts");
+  const script = transpiler.transformSync(source);
+  return context.body(script, 200, { "content-type": "text/javascript; charset=utf-8" });
 });
 
 app.get("/favicon.svg", async (context) => {
