@@ -35,7 +35,7 @@ The viewer rebuilds each document from its indexed chunks, so it shows the extra
 
 ## Ingest by link
 
-With `ADMIN_PASSWORD` set, the **Admin** panel in the UI takes a list of public links (web pages or PDFs), fetches and indexes them in the background, and keeps only the chunks. **Replace everything** empties the index first, to switch topic. See [the notes](docs/steps/09-ingest-links.md).
+With `ADMIN_PASSWORD` set, the page at `/admin` takes a list of public links (web pages or PDFs), fetches and indexes them in the background, and keeps only the chunks. **Replace everything** empties the index first, to switch topic. See [the notes](docs/steps/09-ingest-links.md).
 
 ## Tracing
 

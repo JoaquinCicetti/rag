@@ -5,49 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAG, by hand</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/theme.css">
 <style>
-  :root {
-    color-scheme: light dark;
-    --bg: #f6f5f1;
-    --panel: #fffefb;
-    --text: #1f2421;
-    --muted: #646b66;
-    --line: #dcdcd3;
-    --accent: #1d6b57;
-    --accent-text: #ffffff;
-    --mark: #f7e08a;
-    --mark-text: #1f2421;
-    --error: #a3312a;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #151816;
-      --panel: #1c201d;
-      --text: #e6e8e3;
-      --muted: #9aa29c;
-      --line: #323833;
-      --accent: #5cc0a4;
-      --accent-text: #0e1a16;
-      --mark: #6b5a16;
-      --mark-text: #fff8dc;
-      --error: #ef8f87;
-    }
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  html, body { height: 100%; }
   body {
-    background: var(--bg);
-    color: var(--text);
-    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
     display: grid;
     grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     height: 100dvh;
   }
-  button, input { font: inherit; color: inherit; }
-  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #top { grid-column: 1 / -1; }
 
   #side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
-  form { padding: 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; grid-template-columns: 1fr auto auto; }
+  #form { padding: 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; grid-template-columns: 1fr auto auto; }
   input[type="search"] {
     grid-column: 1 / -1;
     width: 100%;
@@ -57,9 +27,6 @@
     background: var(--bg);
   }
   #status { align-self: center; color: var(--muted); font-size: 13px; }
-  .action { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--line); background: transparent; cursor: pointer; }
-  .action.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  .action:disabled { opacity: .55; cursor: default; }
 
   #list { flex: 1; overflow-y: auto; padding: 8px; min-height: 0; }
   .heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px; color: var(--muted); font-size: 13px; }
@@ -69,8 +36,6 @@
   .item-title { font-weight: 600; display: block; overflow-wrap: anywhere; }
   .item-meta { color: var(--muted); font-size: 13px; display: block; overflow-wrap: anywhere; }
   .item-snippet { display: block; margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
-  .notice { padding: 8px; color: var(--muted); }
-  .notice.error { color: var(--error); }
 
   #answer { margin: 0 8px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .cite { background: none; border: 0; padding: 0 1px; color: var(--accent); cursor: pointer; font-weight: 600; }
@@ -85,22 +50,6 @@
 
   #doc-link { display: inline-block; margin-bottom: 20px; color: var(--accent); overflow-wrap: anywhere; }
 
-  #links { display: flex; gap: 14px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 13px; }
-  #links a { color: var(--muted); }
-
-  #admin { border-top: 1px solid var(--line); padding: 8px 12px; font-size: 14px; }
-  #admin summary { cursor: pointer; color: var(--muted); }
-  #admin form { display: grid; gap: 8px; margin-top: 8px; }
-  #admin input, #admin textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; }
-  #admin textarea { font-size: 13px; resize: vertical; }
-  #admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  #admin-status { color: var(--muted); font-size: 13px; }
-  #admin-status.error { color: var(--error); }
-  #admin-jobs { list-style: none; margin: 0; padding: 0; max-height: 30dvh; overflow-y: auto; font-size: 13px; }
-  #admin-jobs li { padding: 3px 0; overflow-wrap: anywhere; }
-  .job-status { color: var(--muted); }
-  .job-status.failed { color: var(--error); }
-
   @media (max-width: 760px) {
     body { display: block; height: auto; }
     #side { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -110,6 +59,15 @@
 </style>
 </head>
 <body>
+<header id="top">
+  <a class="brand" href="/">RAG, by hand</a>
+  <nav aria-label="Project">
+    <a href="/" aria-current="page">Search</a>
+    <a href="/docs/">Docs</a>
+    <a href="https://github.com/JoaquinCicetti/rag" target="_blank" rel="noopener noreferrer">Code</a>
+    <a href="/admin">Admin</a>
+  </nav>
+</header>
 <aside id="side">
   <form id="form">
     <input id="query" type="search" placeholder="Search the documents…" aria-label="Search query" autofocus>
@@ -118,23 +76,6 @@
     <button class="action" type="button" id="ask" title="Answer with the local LLM. Slower.">Ask</button>
   </form>
   <div id="list"></div>
-  <details id="admin">
-    <summary>Admin: ingest links</summary>
-    <form id="admin-form">
-      <input id="admin-password" type="password" placeholder="Admin password" aria-label="Admin password" autocomplete="current-password">
-      <textarea id="admin-links" rows="5" placeholder="One public link per line (web pages or PDFs)" aria-label="Links to ingest"></textarea>
-      <div id="admin-actions">
-        <button class="action primary" type="submit" id="admin-add">Add links</button>
-        <button class="action" type="button" id="admin-replace" title="Empties the index, then ingests only these links.">Replace everything</button>
-      </div>
-      <span id="admin-status" role="status"></span>
-      <ul id="admin-jobs"></ul>
-    </form>
-  </details>
-  <nav id="links" aria-label="Project">
-    <a href="/docs/">Docs</a>
-    <a href="https://github.com/JoaquinCicetti/rag" target="_blank" rel="noopener noreferrer">Code</a>
-  </nav>
 </aside>
 <main id="doc">
   <div id="doc-inner">
@@ -155,10 +96,8 @@
     return node;
   };
 
-  const request = async (path, body, password) => {
-    const headers = {};
-    if (body) headers["content-type"] = "application/json";
-    if (password) headers.authorization = `Bearer ${password}`;
+  const request = async (path, body) => {
+    const headers = body ? { "content-type": "application/json" } : {};
     const response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
@@ -182,6 +121,14 @@
   const showNotice = (text, isError) => {
     const list = $("list");
     list.replaceChildren(element("p", isError ? "notice error" : "notice", text));
+  };
+
+  const showEmptyIndex = () => {
+    const notice = element("p", "notice", "Nothing is indexed yet. Links are added from the ");
+    const link = element("a", "", "admin page");
+    link.href = "/admin";
+    notice.append(link, ".");
+    $("list").replaceChildren(notice);
   };
 
   const heading = (text, withBack) => {
@@ -216,7 +163,7 @@
     try {
       const documents = await request("/documents");
       if (ticket !== latestRequest) return;
-      if (documents.length === 0) return showNotice("The index is empty. Add links from the admin panel below, or run bun run ingest <path>.");
+      if (documents.length === 0) return showEmptyIndex();
       $("list").replaceChildren(
         heading(`${documents.length} document${documents.length === 1 ? "" : "s"}`),
         ...documents.map((item) => passageButton(
@@ -250,7 +197,7 @@
           passage: chunk.text,
         });
       });
-      if (results.length === 0) showNotice("No passages found. Is the index empty?");
+      if (results.length === 0) showNotice("No passages found.");
       else $("list").replaceChildren(heading(`${results.length} passages`, true), ...results);
     } catch (error) {
       if (ticket === latestRequest) showNotice(`Search failed: ${error.message}`, true);
@@ -375,78 +322,12 @@
     else $("query").focus();
   });
 
-  const PASSWORD_KEY = "rag-admin-password";
-  const JOB_POLL_MS = 2000;
-  let jobTimer;
-
-  const setAdminStatus = (text, isError) => {
-    const status = $("admin-status");
-    status.textContent = text;
-    status.className = isError ? "error" : "";
-  };
-
-  const renderJobs = (jobs) => {
-    const rows = jobs.map((job) => {
-      const row = element("li");
-      const detail = job.status === "done" ? `done, ${job.chunks} chunks` : job.error ? `failed: ${job.error}` : job.status;
-      row.append(element("span", "", `${job.url} `), element("span", `job-status ${job.status}`, detail));
-      return row;
-    });
-    $("admin-jobs").replaceChildren(...rows);
-  };
-
-  const followJobs = async () => {
-    clearTimeout(jobTimer);
-    try {
-      const { jobs } = await request("/admin/links", undefined, $("admin-password").value);
-      renderJobs(jobs);
-      const busy = jobs.filter((job) => job.status === "pending" || job.status === "running").length;
-      if (busy > 0) {
-        setAdminStatus(`${busy} link${busy === 1 ? "" : "s"} left`);
-        jobTimer = setTimeout(followJobs, JOB_POLL_MS);
-        return;
-      }
-      setAdminStatus(jobs.length > 0 ? "Finished." : "");
-      if (!currentQuery()) loadDocuments();
-    } catch (error) {
-      setAdminStatus(error.message, true);
-    }
-  };
-
-  const submitLinks = async (replace) => {
-    const password = $("admin-password").value;
-    const urls = $("admin-links").value.split("\n").map((line) => line.trim()).filter(Boolean);
-    if (!password) return setAdminStatus("Enter the admin password.", true);
-    if (urls.length === 0) return setAdminStatus("Paste at least one link.", true);
-    sessionStorage.setItem(PASSWORD_KEY, password);
-    setAdminStatus("Sending…");
-    try {
-      await request("/admin/links", { urls, replace }, password);
-      $("admin-links").value = "";
-      followJobs();
-    } catch (error) {
-      setAdminStatus(error.message, true);
-    }
-  };
-
-  $("admin-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    submitLinks(false);
-  });
-
-  $("admin-replace").addEventListener("click", () => submitLinks(true));
-
-  $("admin").addEventListener("toggle", () => {
-    if ($("admin").open && $("admin-password").value) followJobs();
-  });
-
   const applyServerSettings = async () => {
     const response = await fetch("/health").catch(() => undefined);
     const health = await response?.json().catch(() => undefined);
     if (health?.askEnabled === false) $("ask").hidden = true;
   };
 
-  $("admin-password").value = sessionStorage.getItem(PASSWORD_KEY) ?? "";
   applyServerSettings();
   loadDocuments();
 </script>

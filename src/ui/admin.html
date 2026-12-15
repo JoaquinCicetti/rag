@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · RAG, by hand</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/theme.css">
+<style>
+  main { max-width: 640px; margin: 0 auto; padding: 40px 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: var(--muted); margin: 0 0 24px; }
+  form { display: grid; gap: 12px; }
+  label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+  input, textarea {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    font-weight: 400;
+  }
+  textarea { resize: vertical; font-size: 14px; }
+  #login { max-width: 340px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spacer { flex: 1; }
+  .status { color: var(--muted); font-size: 14px; min-height: 21px; }
+  .status.error { color: var(--error); }
+  #jobs { list-style: none; margin: 24px 0 0; padding: 0; font-size: 14px; }
+  #jobs li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .job-status { display: block; color: var(--muted); font-size: 13px; }
+  .job-status.failed { color: var(--error); }
+</style>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="/">RAG, by hand</a>
+  <nav aria-label="Project">
+    <a href="/">Search</a>
+    <a href="/docs/">Docs</a>
+    <a href="https://github.com/JoaquinCicetti/rag" target="_blank" rel="noopener noreferrer">Code</a>
+    <a href="/admin" aria-current="page">Admin</a>
+  </nav>
+</header>
+<main>
+  <section id="login-view" hidden>
+    <h1>Sign in</h1>
+    <p class="lead">The admin adds and replaces the links the search runs over.</p>
+    <form id="login">
+      <label>Password
+        <input id="password" type="password" autocomplete="current-password" required>
+      </label>
+      <div class="row">
+        <button class="action primary" type="submit" id="sign-in">Sign in</button>
+      </div>
+      <span class="status" id="login-status" role="status"></span>
+    </form>
+  </section>
+
+  <section id="panel-view" hidden>
+    <h1>Links</h1>
+    <p class="lead">Each link is fetched once and indexed. Only the link and its passages are kept, not the file.</p>
+    <form id="links">
+      <label>Public links, one per line
+        <textarea id="urls" rows="8" placeholder="https://arxiv.org/pdf/…"></textarea>
+      </label>
+      <div class="row">
+        <button class="action primary" type="submit" id="add">Add links</button>
+        <button class="action" type="button" id="replace" title="Empties the index, then ingests only these links.">Replace everything</button>
+        <span class="spacer"></span>
+        <button class="action" type="button" id="sign-out">Sign out</button>
+      </div>
+      <span class="status" id="links-status" role="status"></span>
+    </form>
+    <ul id="jobs"></ul>
+  </section>
+
+  <p class="notice" id="disabled-view" hidden>The admin is turned off on this server: no ADMIN_PASSWORD is set.</p>
+</main>
+<script>
+  const JOB_POLL_MS = 2000;
+  const $ = (id) => document.getElementById(id);
+  let jobTimer;
+
+  const request = async (path, body) => {
+    const headers = body ? { "content-type": "application/json" } : {};
+    const response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const failure = new Error(data.error || `Request failed (${response.status})`);
+      failure.status = response.status;
+      throw failure;
+    }
+    return data;
+  };
+
+  const setStatus = (id, text, isError) => {
+    const status = $(id);
+    status.textContent = text;
+    status.className = isError ? "status error" : "status";
+  };
+
+  const show = (view) => {
+    for (const id of ["login-view", "panel-view", "disabled-view"]) $(id).hidden = id !== view;
+  };
+
+  const showLogin = () => {
+    clearTimeout(jobTimer);
+    show("login-view");
+    $("password").focus();
+  };
+
+  const jobRow = (job) => {
+    const row = document.createElement("li");
+    const detail = job.status === "done" ? `done, ${job.chunks} chunks` : job.error ? `failed: ${job.error}` : job.status;
+    const status = document.createElement("span");
+    status.className = `job-status ${job.status}`;
+    status.textContent = detail;
+    row.append(job.url, status);
+    return row;
+  };
+
+  const followJobs = async () => {
+    clearTimeout(jobTimer);
+    try {
+      const { jobs } = await request("/admin/links");
+      $("jobs").replaceChildren(...jobs.map(jobRow));
+      const busy = jobs.filter((job) => job.status === "pending" || job.status === "running").length;
+      if (busy === 0) return setStatus("links-status", jobs.length > 0 ? "Finished." : "");
+      setStatus("links-status", `${busy} link${busy === 1 ? "" : "s"} left`);
+      jobTimer = setTimeout(followJobs, JOB_POLL_MS);
+    } catch (error) {
+      if (error.status === 401) return showLogin();
+      setStatus("links-status", error.message, true);
+    }
+  };
+
+  const showPanel = () => {
+    show("panel-view");
+    followJobs();
+  };
+
+  const submitLinks = async (replace) => {
+    const urls = $("urls").value.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (urls.length === 0) return setStatus("links-status", "Paste at least one link.", true);
+    setStatus("links-status", "Sending…");
+    try {
+      await request("/admin/links", { urls, replace });
+      $("urls").value = "";
+      followJobs();
+    } catch (error) {
+      if (error.status === 401) return showLogin();
+      setStatus("links-status", error.message, true);
+    }
+  };
+
+  $("login").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    $("sign-in").disabled = true;
+    setStatus("login-status", "Checking…");
+    try {
+      await request("/admin/login", { password: $("password").value });
+      $("password").value = "";
+      setStatus("login-status", "");
+      showPanel();
+    } catch (error) {
+      setStatus("login-status", error.message, true);
+    } finally {
+      $("sign-in").disabled = false;
+    }
+  });
+
+  $("links").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitLinks(false);
+  });
+
+  $("replace").addEventListener("click", () => submitLinks(true));
+
+  $("sign-out").addEventListener("click", async () => {
+    await request("/admin/logout", {});
+    showLogin();
+  });
+
+  const start = async () => {
+    const session = await request("/admin/session");
+    if (!session.enabled) return show("disabled-view");
+    if (session.admin) return showPanel();
+    showLogin();
+  };
+
+  start();
+</script>
+</body>
+</html>
