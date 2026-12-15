@@ -52,7 +52,7 @@ export class QdrantStore implements VectorStore {
   }
 
   async ensureCollection(dim: number): Promise<void> {
-    const { exists } = await this.client.collectionExists(this.collection);
+    const exists = await this.exists();
     if (exists) {
       const info = await this.client.getCollection(this.collection);
       const params = info.config.params.vectors;
@@ -97,6 +97,8 @@ export class QdrantStore implements VectorStore {
     if (filter?.sourceId) must.push({ key: "sourceId", match: { value: filter.sourceId } });
     if (filter?.sourcePath) must.push({ key: "sourcePath", match: { value: filter.sourcePath } });
 
+    const exists = await this.exists();
+    if (!exists) return [];
     const response = await this.client.query(this.collection, {
       query: vector,
       limit: topK,
@@ -123,7 +125,7 @@ export class QdrantStore implements VectorStore {
   }
 
   async clear(): Promise<void> {
-    const { exists } = await this.client.collectionExists(this.collection);
+    const exists = await this.exists();
     if (exists) await this.client.deleteCollection(this.collection);
   }
 
@@ -149,8 +151,15 @@ export class QdrantStore implements VectorStore {
     });
   }
 
+  private async exists(): Promise<boolean> {
+    const { exists } = await this.client.collectionExists(this.collection);
+    return exists;
+  }
+
   private async scrollAll(request: ScrollRequest): Promise<Array<ScrollPoint>> {
     const points: Array<ScrollPoint> = [];
+    const exists = await this.exists();
+    if (!exists) return points;
     let offset: ScrollRequest["offset"];
     do {
       const page = await this.client.scroll(this.collection, { ...request, with_vector: false, limit: SCROLL_PAGE_SIZE, offset });
