@@ -62,6 +62,8 @@ export const config = {
     port: envInt("PORT", 3000),
     adminPassword: env("ADMIN_PASSWORD", ""),
     askEnabled: env("ASK_ENABLED", "true") !== "false",
+    askPerMinute: envInt("ASK_PER_MINUTE", 5),
+    askPerDay: envInt("ASK_PER_DAY", 50),
   },
   remote: {
     maxBytes: envInt("REMOTE_MAX_BYTES", 20_000_000),

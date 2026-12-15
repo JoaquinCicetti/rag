@@ -13,6 +13,7 @@ import { createVectorStore } from "../vectorstore/qdrant.ts";
 import { createModelSettings, InvalidModelError } from "../settings/modelSettings.ts";
 import { createAdminRoutes } from "./admin.ts";
 import { createAdminAccess } from "./session.ts";
+import { createRateLimit, perMinuteAndDay } from "./rateLimit.ts";
 import { jsonError } from "./errors.ts";
 
 interface AskBody {
@@ -60,6 +61,7 @@ const ingestLink = async (url: string): Promise<number> => {
 const links = new LinkQueue(ingestLink);
 const access = createAdminAccess();
 const requireAdmin = access.guard;
+const askLimit = createRateLimit({ windows: perMinuteAndDay(config.api.askPerMinute, config.api.askPerDay), now: Date.now });
 
 export const app = new Hono();
 
@@ -127,7 +129,7 @@ app.get("/documents/:sourceId", async (context) => {
   return context.json(visible);
 });
 
-app.post("/ask", async (context) => {
+app.post("/ask", askLimit, async (context) => {
   const body = (await context.req.json().catch(emptyBody)) as AskBody;
   if (!config.api.askEnabled) return context.json({ error: "answers are turned off on this server" }, 403);
   if (!body.question?.trim()) return context.json({ error: "question is required" }, 400);
