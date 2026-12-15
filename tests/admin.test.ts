@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
-import { adminGuard, createAdminRoutes, type AdminDeps } from "../src/api/admin.ts";
+import { createAdminRoutes, type AdminDeps } from "../src/api/admin.ts";
+import { createAdminAccess } from "../src/api/session.ts";
 import { jsonError } from "../src/api/errors.ts";
 import { LinkQueue } from "../src/ingest/linkQueue.ts";
 
@@ -25,7 +26,7 @@ const harness = (password: string = PASSWORD): Harness => {
   const deps: AdminDeps = { store, embedder: { dim: 4 } };
   const queue = new LinkQueue(async () => 2);
   const app = new Hono();
-  app.use("/admin/*", adminGuard(password));
+  app.use("/admin/*", createAdminAccess(password).guard);
   app.route("/admin", createAdminRoutes(deps, queue));
   app.onError(jsonError);
   return { app, queue, cleared };

@@ -10,7 +10,8 @@ import { ingestPath, ingestUrl } from "../pipeline/ingest.ts";
 import { reconstructDocument } from "../retrieval/documents.ts";
 import { vectorSearch } from "../retrieval/search.ts";
 import { createVectorStore } from "../vectorstore/qdrant.ts";
-import { adminGuard, createAdminRoutes } from "./admin.ts";
+import { createAdminRoutes } from "./admin.ts";
+import { createAdminAccess } from "./session.ts";
 import { jsonError } from "./errors.ts";
 
 interface AskBody {
@@ -31,8 +32,9 @@ const DEFAULT_TRACE_LIMIT = 20;
 const HEALTH_TIMEOUT_MS = 2000;
 // Bun closes idle connections after 10s by default, far less than a local LLM takes to answer. 255 is its maximum.
 const IDLE_TIMEOUT_SECONDS = 255;
-const UI_PAGE = new URL("../ui/index.html", import.meta.url);
-const UI_ICON = new URL("../ui/favicon.svg", import.meta.url);
+const UI_FILES = new URL("../ui/", import.meta.url);
+
+const uiFile = (name: string): Promise<string> => Bun.file(new URL(name, UI_FILES)).text();
 
 const deps = { embedder: createEmbedder(), store: createVectorStore(), llm: createLLM() };
 
@@ -53,20 +55,28 @@ const ingestLink = async (url: string): Promise<number> => {
 };
 
 const links = new LinkQueue(ingestLink);
-const requireAdmin = adminGuard();
+const access = createAdminAccess();
+const requireAdmin = access.guard;
 
 export const app = new Hono();
 
+app.get("/admin", async (context) => context.html(await uiFile("admin.html")));
+app.route("/admin", access.routes);
 app.use("/admin/*", requireAdmin);
 app.use("/ingest", requireAdmin);
 app.use("/traces", requireAdmin);
 app.use("/traces/*", requireAdmin);
 app.route("/admin", createAdminRoutes(deps, links));
 
-app.get("/", async (context) => context.html(await Bun.file(UI_PAGE).text()));
+app.get("/", async (context) => context.html(await uiFile("index.html")));
+
+app.get("/theme.css", async (context) => {
+  const styles = await uiFile("theme.css");
+  return context.body(styles, 200, { "content-type": "text/css; charset=utf-8" });
+});
 
 app.get("/favicon.svg", async (context) => {
-  const icon = await Bun.file(UI_ICON).text();
+  const icon = await uiFile("favicon.svg");
   return context.body(icon, 200, { "content-type": "image/svg+xml" });
 });
 

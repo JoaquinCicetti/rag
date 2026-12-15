@@ -1,6 +1,4 @@
-import { Hono, type MiddlewareHandler } from "hono";
-import { bearerAuth } from "hono/bearer-auth";
-import { config } from "../config.ts";
+import { Hono } from "hono";
 import type { LinkQueue } from "../ingest/linkQueue.ts";
 import type { Embedder } from "../embeddings/ollama.ts";
 import type { VectorStore } from "../vectorstore/qdrant.ts";
@@ -23,13 +21,6 @@ const isWebLink = (value: unknown): value is string => {
   if (typeof value !== "string" || !URL.canParse(value)) return false;
   const { protocol } = new URL(value);
   return protocol === "http:" || protocol === "https:";
-};
-
-export const adminGuard = (password: string = config.api.adminPassword): MiddlewareHandler => {
-  if (password === "") {
-    return async (context) => context.json({ error: "admin is disabled: set ADMIN_PASSWORD" }, 403);
-  }
-  return bearerAuth({ token: password });
 };
 
 export const createAdminRoutes = (deps: AdminDeps, queue: LinkQueue): Hono => {

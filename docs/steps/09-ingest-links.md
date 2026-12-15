@@ -21,7 +21,7 @@ Only the chunks are kept. A citation points at the link, and re-ingesting is one
 | One admin password | One line of configuration | One shared secret, no per-user history |
 | Accounts and roles | The real answer for many users | Far more than one maintainer needs |
 
-One admin password, sent as a bearer token. With no `ADMIN_PASSWORD` set, the admin routes refuse every request.
+One admin password. The page at `/admin` asks for it once and keeps a 12-hour session in an HTTP-only cookie, so the browser never stores the password itself; five wrong attempts in 15 minutes lock that visitor out. Scripts can still send it as a bearer token. With no `ADMIN_PASSWORD` set, the admin routes refuse every request.
 
 **How a batch of links is processed.**
 
@@ -73,7 +73,7 @@ Open:
 ADMIN_PASSWORD=choose-one bun run dev
 ```
 
-Open `http://localhost:3000`, expand **Admin: ingest links**, enter the password and paste one link per line. Or over the API:
+Open `http://localhost:3000/admin`, sign in and paste one link per line. Or over the API:
 
 ```bash
 curl -s localhost:3000/admin/links -H "authorization: Bearer $ADMIN_PASSWORD" \
