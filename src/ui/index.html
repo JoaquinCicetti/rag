@@ -17,9 +17,8 @@
   #top { grid-column: 1 / -1; }
 
   #side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
-  #form { padding: 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; grid-template-columns: 1fr auto auto; }
+  #form { padding: 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; grid-template-columns: 1fr auto; }
   input[type="search"] {
-    grid-column: 1 / -1;
     width: 100%;
     padding: 9px 11px;
     border: 1px solid var(--line);
@@ -27,15 +26,28 @@
     background: var(--bg);
   }
   #model {
-    grid-column: 1 / -1;
-    padding: 7px 9px;
+    max-width: 100%;
+    padding: 6px 9px;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--bg);
     font-size: 13px;
   }
-  #model-note { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
-  #status { align-self: center; color: var(--muted); font-size: 13px; }
+  #model-note { color: var(--muted); font-size: 12px; }
+
+  #main { display: flex; flex-direction: column; min-height: 0; }
+  #ask-form { display: grid; gap: 8px; padding: 16px 32px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  #question {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    resize: vertical;
+  }
+  .ask-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  #ask-status { color: var(--muted); font-size: 13px; }
 
   #list { flex: 1; overflow-y: auto; padding: 8px; min-height: 0; }
   .heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px; color: var(--muted); font-size: 13px; }
@@ -46,10 +58,23 @@
   .item-meta { color: var(--muted); font-size: 13px; display: block; overflow-wrap: anywhere; }
   .item-snippet { display: block; margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
 
-  #answer { margin: 0 8px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .cite { background: none; border: 0; padding: 0 1px; color: var(--accent); cursor: pointer; font-weight: 600; }
+  .cite { background: none; border: 0; padding: 0 1px; color: var(--accent); cursor: pointer; font-weight: 600; font-size: .75em; vertical-align: super; line-height: 1; }
+  #answer { font: 16px/1.65 Georgia, "Times New Roman", serif; overflow-wrap: anywhere; }
+  #answer h2, #answer h3, #answer h4, #answer h5, #answer h6 { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.3; margin: 1.4em 0 .4em; }
+  #answer h2 { font-size: 19px; }
+  #answer h3, #answer h4, #answer h5, #answer h6 { font-size: 16px; }
+  #answer p, #answer ul, #answer ol, #answer blockquote, #answer pre { margin: 0 0 .9em; }
+  #answer blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  #answer code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  #answer pre { overflow-x: auto; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  #answer pre code { border: 0; padding: 0; background: none; }
+  #answer-question { font-size: 22px; line-height: 1.3; margin: 0 0 4px; overflow-wrap: anywhere; }
+  #answer-meta { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  #answer-sources { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); }
+  #answer-sources h2 { margin: 0 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  #back { position: sticky; top: -32px; z-index: 1; display: block; width: calc(100% + 64px); margin: -32px -32px 16px; padding: 10px 32px; background: var(--bg); border-bottom: 1px solid var(--line); text-align: left; }
 
-  #doc { overflow-y: auto; min-height: 0; padding: 32px; }
+  #doc { flex: 1; overflow-y: auto; min-height: 0; padding: 32px; }
   #doc-inner { max-width: 74ch; margin: 0 auto; }
   #doc h1 { font-size: 22px; line-height: 1.3; margin: 0 0 4px; overflow-wrap: anywhere; }
   #doc-meta { color: var(--muted); font-size: 13px; margin-bottom: 4px; overflow-wrap: anywhere; }
@@ -64,6 +89,7 @@
     #side { border-right: 0; border-bottom: 1px solid var(--line); }
     #list { max-height: 50dvh; }
     #doc { padding: 20px 16px; }
+    #ask-form { padding: 16px; }
   }
 </style>
 </head>
@@ -80,24 +106,37 @@
 <aside id="side">
   <form id="form">
     <input id="query" type="search" placeholder="Search the documents…" aria-label="Search query" autofocus>
-    <select id="model" aria-label="Model that answers" hidden></select>
-    <span id="model-note" hidden>Models other than the local one run outside this server.</span>
-    <span id="status" role="status"></span>
     <button class="action primary" type="submit" id="search">Search</button>
-    <button class="action" type="button" id="ask" title="Answer with the chosen model. Slower than search.">Ask</button>
   </form>
   <div id="list"></div>
 </aside>
-<main id="doc">
-  <div id="doc-inner">
-    <p class="notice">Open a document or a search result to read it here.</p>
+<main id="main">
+  <form id="ask-form">
+    <textarea id="question" rows="2" placeholder="Ask a question about the documents…" aria-label="Question"></textarea>
+    <div class="ask-row">
+      <select id="model" aria-label="Model that answers" hidden></select>
+      <span id="ask-status" role="status"></span>
+      <span class="spacer"></span>
+      <button class="action primary" type="submit" id="ask" title="Answer from the documents, with citations.">Ask</button>
+    </div>
+    <span id="model-note" hidden>Models other than the local one run outside this server.</span>
+  </form>
+  <div id="doc">
+    <div id="doc-inner">
+      <p class="notice">Ask a question above, or open a document or a search result to read it here.</p>
+    </div>
   </div>
 </main>
-<script>
+<script type="module">
+  import { parseMarkdown } from "/markdown.js";
+
   const SEARCH_TOP_K = 10;
   const SNIPPET_CHARS = 260;
   const $ = (id) => document.getElementById(id);
   let latestRequest = 0;
+  let askRequest = 0;
+  let documentRequest = 0;
+  let answerNodes;
   let timer;
 
   const element = (tag, className, text) => {
@@ -120,14 +159,11 @@
     page !== undefined ? (pageEnd !== undefined ? `pp. ${page}–${pageEnd}` : `p. ${page}`) : undefined,
   ].filter(Boolean).join(" · ");
 
-  const setStatus = (text) => { $("status").textContent = text; };
+  const setAskStatus = (text) => { $("ask-status").textContent = text; };
 
-  const setBusy = (busy) => {
-    $("search").disabled = busy;
-    $("ask").disabled = busy;
-  };
+  const setBusy = (busy) => { $("search").disabled = busy; };
 
-  const stopTimer = () => { clearInterval(timer); setStatus(""); };
+  const stopTimer = () => { clearInterval(timer); setAskStatus(""); };
 
   const showNotice = (text, isError) => {
     const list = $("list");
@@ -169,7 +205,6 @@
 
   const loadDocuments = async () => {
     const ticket = ++latestRequest;
-    stopTimer();
     showNotice("Loading documents…");
     try {
       const documents = await request("/documents");
@@ -191,7 +226,6 @@
 
   const search = async (query) => {
     const ticket = ++latestRequest;
-    stopTimer();
     setBusy(true);
     showNotice("Searching…");
     try {
@@ -217,55 +251,130 @@
     }
   };
 
-  const answerNode = (text, citations) => {
-    const byNumber = new Map(citations.map((citation) => [citation.n, citation]));
-    const node = element("div");
-    node.id = "answer";
-    text.split(/(\[\d+\])/).forEach((part) => {
-      const citation = byNumber.get(Number(part.match(/^\[(\d+)\]$/)?.[1]));
-      if (!citation) return node.append(document.createTextNode(part));
-      const cite = element("button", "cite", part);
-      cite.type = "button";
-      cite.title = citation.title;
-      cite.addEventListener("click", () => openDocument({ ...citation, passage: citation.snippet }));
-      node.append(cite);
-    });
+  const citeButton = (n, citation) => {
+    const cite = element("button", "cite", `[${n}]`);
+    cite.type = "button";
+    cite.title = citation.title;
+    cite.addEventListener("click", () => openDocument({ ...citation, passage: citation.snippet }));
+    return cite;
+  };
+
+  const renderInline = (nodes, citations) => nodes.map((node) => {
+    if (node.type === "text") return document.createTextNode(node.text);
+    if (node.type === "code") return element("code", "", node.text);
+    if (node.type === "cite") {
+      const citation = citations.get(node.n);
+      return citation ? citeButton(node.n, citation) : document.createTextNode(`[${node.n}]`);
+    }
+    const tags = { strong: "strong", em: "em", link: "a" };
+    const wrapper = element(tags[node.type]);
+    if (node.type === "link") {
+      wrapper.href = node.href;
+      wrapper.target = "_blank";
+      wrapper.rel = "noopener noreferrer";
+    }
+    wrapper.append(...renderInline(node.children, citations));
+    return wrapper;
+  });
+
+  const renderList = (block, citations) => {
+    const list = element(block.ordered ? "ol" : "ul");
+    for (const item of block.items) {
+      const entry = element("li");
+      entry.append(...renderInline(item, citations));
+      list.append(entry);
+    }
+    return list;
+  };
+
+  const renderBlock = (block, citations) => {
+    if (block.type === "list") return renderList(block, citations);
+    if (block.type === "code") {
+      const pre = element("pre");
+      pre.append(element("code", "", block.text));
+      return pre;
+    }
+    const tag = block.type === "heading" ? `h${Math.min(block.level + 1, 6)}` : block.type === "quote" ? "blockquote" : "p";
+    const node = element(tag);
+    node.append(...renderInline(block.children, citations));
     return node;
   };
 
-  const ask = async (question) => {
-    const ticket = ++latestRequest;
-    stopTimer();
-    setBusy(true);
-    const startedAt = Date.now();
-    const tick = () => setStatus(`Asking the model… ${Math.round((Date.now() - startedAt) / 1000)}s`);
-    tick();
-    timer = setInterval(tick, 1000);
-    const model = $("model").value;
-    const isLocal = model === "" || model.startsWith("ollama:");
-    showNotice(isLocal ? "The local model can take a minute or more." : "Your question and the matching passages are sent to OpenRouter and the model's provider.");
-    try {
-      const answer = await request("/ask", model ? { question, model } : { question });
-      if (ticket !== latestRequest) return;
-      const sources = answer.citations.map((citation) => passageButton(
+  const markdownNode = (text, citationList) => {
+    const citations = new Map(citationList.map((citation) => [citation.n, citation]));
+    const node = element("div");
+    node.id = "answer";
+    node.append(...parseMarkdown(text).map((block) => renderBlock(block, citations)));
+    return node;
+  };
+
+  const sourcesNode = (citations) => {
+    const node = element("section");
+    node.id = "answer-sources";
+    node.append(element("h2", "", "Sources"));
+    for (const citation of citations) {
+      node.append(passageButton(
         `[${citation.n}] ${citation.title}`,
         [`score ${citation.score.toFixed(3)}`, locationLabel(citation)].filter(Boolean).join(" · "),
         citation.snippet,
         { ...citation, passage: citation.snippet },
       ));
-      $("list").replaceChildren(
-        heading(`Answer from ${answer.model}`, true),
-        answerNode(answer.answer, answer.citations),
-        ...sources,
-      );
+    }
+    return node;
+  };
+
+  const showAnswer = () => {
+    documentRequest++;
+    $("doc-inner").replaceChildren(...answerNodes);
+    $("doc").scrollTop = 0;
+  };
+
+  const showInMain = (text, isError) => {
+    documentRequest++;
+    $("doc-inner").replaceChildren(element("p", isError ? "notice error" : "notice", text));
+  };
+
+  const backToAnswer = () => {
+    const back = element("button", "link", "← Back to the answer");
+    back.id = "back";
+    back.type = "button";
+    back.addEventListener("click", showAnswer);
+    return back;
+  };
+
+  const withBack = (nodes) => (answerNodes ? [backToAnswer(), ...nodes] : nodes);
+
+  const ask = async (question) => {
+    const ticket = ++askRequest;
+    stopTimer();
+    $("ask").disabled = true;
+    const startedAt = Date.now();
+    const tick = () => setAskStatus(`Answering… ${Math.round((Date.now() - startedAt) / 1000)}s`);
+    tick();
+    timer = setInterval(tick, 1000);
+    const model = $("model").value;
+    const isLocal = model === "" || model.startsWith("ollama:");
+    showInMain(isLocal ? "The local model can take a minute or more." : "Your question and the matching passages are sent to OpenRouter and the model's provider.");
+    try {
+      const answer = await request("/ask", model ? { question, model } : { question });
+      if (ticket !== askRequest) return;
+      const title = element("h1", "", question);
+      title.id = "answer-question";
+      const meta = element("div", "", `Answer from ${answer.model} · ${(answer.timings.totalMs / 1000).toFixed(1)}s`);
+      meta.id = "answer-meta";
+      answerNodes = [title, meta, markdownNode(answer.answer, answer.citations)];
+      if (answer.citations.length > 0) answerNodes.push(sourcesNode(answer.citations));
+      showAnswer();
     } catch (error) {
-      if (ticket === latestRequest) showNotice(`Ask failed: ${error.message}`, true);
+      if (ticket === askRequest) showInMain(`Ask failed: ${error.message}`, true);
     } finally {
-      if (ticket === latestRequest) { stopTimer(); setBusy(false); }
+      if (ticket === askRequest) {
+        stopTimer();
+        $("ask").disabled = false;
+      }
     }
   };
 
-  let documentRequest = 0;
 
   const isLink = (sourcePath) => /^https?:\/\//.test(sourcePath);
 
@@ -292,7 +401,7 @@
       const data = await request(`/documents/${encodeURIComponent(sourceId)}`);
       if (ticket !== documentRequest) return;
       if (isLink(data.sourcePath)) {
-        inner.replaceChildren(...remoteDocument(data, passageText));
+        inner.replaceChildren(...withBack(remoteDocument(data, passageText)));
         $("doc").scrollTop = 0;
         return;
       }
@@ -311,7 +420,7 @@
         const chunk = data.chunks.find((item) => item.start === start && item.end === end);
         passage.textContent = chunk ? locationLabel(chunk) : "";
       }
-      inner.replaceChildren(title, meta, passage, body);
+      inner.replaceChildren(...withBack([title, meta, passage, body]));
       $("doc").scrollTop = 0;
       inner.querySelector("mark")?.scrollIntoView({ block: "center" });
     } catch (error) {
@@ -329,16 +438,28 @@
     else loadDocuments();
   });
 
-  $("ask").addEventListener("click", () => {
-    const question = currentQuery();
+  const submitQuestion = () => {
+    if ($("ask").disabled) return;
+    const question = $("question").value.trim();
     if (question) ask(question);
-    else $("query").focus();
+    else $("question").focus();
+  };
+
+  $("ask-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitQuestion();
+  });
+
+  $("question").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    submitQuestion();
   });
 
   const applyServerSettings = async () => {
     const response = await fetch("/health").catch(() => undefined);
     const health = await response?.json().catch(() => undefined);
-    if (health?.askEnabled === false) $("ask").hidden = true;
+    if (health?.askEnabled === false) $("ask-form").hidden = true;
   };
 
   const modelOption = (choice, defaultId) => {
