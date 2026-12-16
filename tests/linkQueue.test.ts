@@ -47,4 +47,26 @@ describe("LinkQueue", () => {
     queue.forgetFinished();
     expect(queue.list()).toEqual([]);
   });
+
+  test("runs work handed in for a link instead of fetching it", async () => {
+    const fetched: Array<string> = [];
+    const queue = new LinkQueue(async (url) => {
+      fetched.push(url);
+      return 1;
+    });
+    const isQueued = queue.addWork("https://a.example/file.pdf", async () => 7);
+    await queue.idle();
+    expect(isQueued).toBe(true);
+    expect(fetched).toEqual([]);
+    expect(queue.list()).toEqual([{ url: "https://a.example/file.pdf", status: "done", chunks: 7 }]);
+  });
+
+  test("refuses work for a link that is still waiting", async () => {
+    const queue = new LinkQueue(async () => 1);
+    queue.add(["https://a.example"]);
+    const isQueued = queue.addWork("https://a.example", async () => 7);
+    await queue.idle();
+    expect(isQueued).toBe(false);
+    expect(queue.list()).toEqual([{ url: "https://a.example", status: "done", chunks: 1 }]);
+  });
 });

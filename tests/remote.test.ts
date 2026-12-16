@@ -5,6 +5,7 @@ import {
   isPrivateAddress,
   isRemoteSource,
   loadRemoteDocument,
+  loadUploadedDocument,
   type Fetcher,
   type ResolveHost,
 } from "../src/ingest/remote.ts";
@@ -92,5 +93,21 @@ describe("loadRemoteDocument", () => {
   test("fails on an error status", async () => {
     const fetcher: Fetcher = async () => new Response("nope", { status: 404 });
     await expect(loadRemoteDocument("https://example.com/missing", { fetcher, resolveHost: resolveTo(PUBLIC_ADDRESS) })).rejects.toThrow("fetch failed (404)");
+  });
+});
+
+describe("loadUploadedDocument", () => {
+  test("reads the uploaded bytes and keeps the link as the source", async () => {
+    const bytes = new TextEncoder().encode("# Bins\n\nGrain can engulf a worker in seconds.");
+    const document = await loadUploadedDocument({ url: "https://example.com/alerts/bins.md#top", extension: ".md", bytes });
+    expect(document.sourcePath).toBe("https://example.com/alerts/bins.md");
+    expect(document.format).toBe("md");
+    expect(document.text).toBe("# Bins\n\nGrain can engulf a worker in seconds.");
+    expect(isRemoteSource(document.sourcePath)).toBe(true);
+  });
+
+  test("fails when the file has no text", async () => {
+    const upload = { url: "https://example.com/empty.txt", extension: ".txt", bytes: new Uint8Array() };
+    await expect(loadUploadedDocument(upload)).rejects.toThrow("no text found at https://example.com/empty.txt");
   });
 });

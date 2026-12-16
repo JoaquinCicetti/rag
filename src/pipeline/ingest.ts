@@ -1,7 +1,7 @@
 import { config } from "../config.ts";
 import { chunkDocument, type ChunkOptions } from "../ingest/chunk.ts";
 import { loadDocuments } from "../ingest/loaders.ts";
-import { loadRemoteDocument } from "../ingest/remote.ts";
+import { loadRemoteDocument, loadUploadedDocument, type UploadedSource } from "../ingest/remote.ts";
 import { Trace, writeTrace } from "../observability/trace.ts";
 import type { SearchDeps } from "../retrieval/search.ts";
 import type { Chunk, ChunkStrategy, Document } from "../types.ts";
@@ -64,6 +64,14 @@ export const ingestUrl = (url: string, deps: SearchDeps, options?: IngestOptions
     return [document];
   };
   return ingest(url, load, deps, options);
+};
+
+export const ingestUpload = (upload: UploadedSource, deps: SearchDeps, options?: IngestOptions): Promise<IngestReport> => {
+  const load: LoadDocuments = async () => {
+    const document = await loadUploadedDocument(upload);
+    return [document];
+  };
+  return ingest(upload.url, load, deps, options);
 };
 
 const run = async (
