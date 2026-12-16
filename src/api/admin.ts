@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { config } from "../config.ts";
 import { extensionForName, type UploadedSource } from "../ingest/remote.ts";
 import type { LinkQueue } from "../ingest/linkQueue.ts";
-import type { Embedder } from "../embeddings/ollama.ts";
+import type { Embedder } from "../embeddings/embedder.ts";
 import type { VectorStore } from "../vectorstore/qdrant.ts";
 import type { CatalogModel } from "../generation/openrouterCatalog.ts";
 import { InvalidModelError, type ModelSettings } from "../settings/modelSettings.ts";

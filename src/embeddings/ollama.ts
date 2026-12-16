@@ -1,30 +1,11 @@
 import { config } from "../config.ts";
-
-export interface EmbedStats {
-  batches: number;
-  inputTokens: number;
-  loadMs: number;
-  totalMs: number;
-}
-
-export interface EmbedResult {
-  embeddings: Array<Array<number>>;
-  stats: EmbedStats;
-}
+import type { EmbedResult, EmbedStats, Embedder } from "./embedder.ts";
 
 export interface EmbedderConnection {
   url?: string;
   model?: string;
   dim?: number;
   batchSize?: number;
-}
-
-export interface Embedder {
-  readonly model: string;
-  readonly dim: number;
-  embed(texts: Array<string>): Promise<Array<Array<number>>>;
-  embedOne(text: string): Promise<Array<number>>;
-  embedWithStats(texts: Array<string>): Promise<EmbedResult>;
 }
 
 interface OllamaEmbedResponse {
@@ -91,5 +72,3 @@ export class OllamaEmbedder implements Embedder {
     return embedding;
   }
 }
-
-export const createEmbedder = (): Embedder => new OllamaEmbedder();

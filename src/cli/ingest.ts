@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createEmbedder } from "../embeddings/ollama.ts";
+import { createEmbedder } from "../embeddings/embedder.ts";
 import { parseStrategy } from "../ingest/chunk.ts";
 import { ingestPath } from "../pipeline/ingest.ts";
 import { createVectorStore } from "../vectorstore/qdrant.ts";

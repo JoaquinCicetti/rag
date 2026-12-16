@@ -61,6 +61,7 @@ bun run dev                          # HTTP API on :3000
 
 All settings live in `.env` (see `.env.example` for every key and its default). The ones you are most likely to touch:
 
+- `EMBED_PROVIDER=ollama|openrouter`: where chunks and questions are embedded. See [the embeddings step](./steps/09-embeddings.md).
 - `EMBED_MODEL` / `EMBED_DIM`: must match. Changing the model requires a new collection (`QDRANT_COLLECTION`) or `infra:reset`.
 - `LLM_PROVIDER=ollama|anthropic|openrouter`, `LLM_MODEL`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`.
 - `SETTINGS_FILE`: where `/admin` saves the [models offered to visitors](steps/09-model-choice.md).

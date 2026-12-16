@@ -1,4 +1,4 @@
-import type { Embedder } from "../embeddings/ollama.ts";
+import type { Embedder } from "../embeddings/embedder.ts";
 import type { Chunk, ChunkStrategy, Document, Span } from "../types.ts";
 import { fixedSizeSpans, type FixedChunkOptions } from "./chunkers/fixed.ts";
 import { headingSpans } from "./chunkers/heading.ts";

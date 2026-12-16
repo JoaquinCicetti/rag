@@ -19,6 +19,16 @@ const parseProvider = (value: string): Provider => {
   throw new Error(`LLM_PROVIDER must be one of ${PROVIDERS.join(", ")}, got "${value}"`);
 };
 
+export const EMBED_PROVIDERS = ["ollama", "openrouter"] as const;
+export type EmbedProvider = (typeof EMBED_PROVIDERS)[number];
+
+const isEmbedProvider = (value: string): value is EmbedProvider => EMBED_PROVIDERS.some((provider) => provider === value);
+
+const parseEmbedProvider = (value: string): EmbedProvider => {
+  if (isEmbedProvider(value)) return value;
+  throw new Error(`EMBED_PROVIDER must be one of ${EMBED_PROVIDERS.join(", ")}, got "${value}"`);
+};
+
 export const config = {
   qdrant: {
     url: env("QDRANT_URL", "http://127.0.0.1:6333"),
@@ -28,9 +38,12 @@ export const config = {
     url: env("OLLAMA_URL", "http://127.0.0.1:11434"),
   },
   embeddings: {
+    provider: parseEmbedProvider(env("EMBED_PROVIDER", "ollama")),
     model: env("EMBED_MODEL", "bge-m3"),
     dim: envInt("EMBED_DIM", 1024),
     batchSize: envInt("EMBED_BATCH_SIZE", 16),
+    documentType: env("EMBED_DOCUMENT_TYPE", "search_document"),
+    queryType: env("EMBED_QUERY_TYPE", "search_query"),
   },
   llm: {
     provider: parseProvider(env("LLM_PROVIDER", "ollama")),

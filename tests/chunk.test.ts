@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Embedder } from "../src/embeddings/ollama.ts";
+import type { Embedder } from "../src/embeddings/embedder.ts";
 import { chunkDocument, parseStrategy } from "../src/ingest/chunk.ts";
 import { fixedSizeSpans } from "../src/ingest/chunkers/fixed.ts";
 import { headingSpans } from "../src/ingest/chunkers/heading.ts";

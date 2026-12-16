@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { config } from "../src/config.ts";
-import type { Embedder } from "../src/embeddings/ollama.ts";
+import type { Embedder } from "../src/embeddings/embedder.ts";
 import { ingestPath } from "../src/pipeline/ingest.ts";
 import type { VectorStore } from "../src/vectorstore/qdrant.ts";
 
