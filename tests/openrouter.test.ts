@@ -85,18 +85,33 @@ describe("OpenRouterLLM", () => {
   });
 });
 
+const TEXT_ONLY = { output_modalities: ["text"] };
+const TEXT_AND_AUDIO = { output_modalities: ["text", "audio"] };
+const FREE = { prompt: "0", completion: "0" };
+
 describe("parseFreeModels", () => {
   test("keeps only models free for both prompt and completion, sorted by name", () => {
     const models = parseFreeModels({
       data: [
-        { id: "z/paid", name: "Paid", pricing: { prompt: "0.000001", completion: "0.000002" } },
-        { id: "b/free:free", name: "Beta", context_length: 32768, pricing: { prompt: "0", completion: "0" }, supported_parameters: ["tools"] },
-        { id: "a/free:free", name: "Alpha", context_length: 8192, pricing: { prompt: "0", completion: "0" } },
+        { id: "z/paid", name: "Paid", pricing: { prompt: "0.000001", completion: "0.000002" }, architecture: TEXT_ONLY },
+        { id: "b/free:free", name: "Beta", context_length: 32768, pricing: FREE, supported_parameters: ["tools"], architecture: TEXT_ONLY },
+        { id: "a/free:free", name: "Alpha", context_length: 8192, pricing: FREE, architecture: TEXT_ONLY },
       ],
     });
     expect(models).toEqual([
       { id: "a/free:free", name: "Alpha", contextLength: 8192, supportsTools: false },
       { id: "b/free:free", name: "Beta", contextLength: 32768, supportsTools: true },
     ]);
+  });
+
+  test("drops free models that write anything besides text", () => {
+    const models = parseFreeModels({
+      data: [
+        { id: "google/lyria-4", name: "Lyria", context_length: 1048576, pricing: FREE, architecture: TEXT_AND_AUDIO },
+        { id: "a/unknown:free", name: "Unknown", context_length: 8192, pricing: FREE },
+        { id: "a/text:free", name: "Text", context_length: 8192, pricing: FREE, architecture: TEXT_ONLY },
+      ],
+    });
+    expect(models).toEqual([{ id: "a/text:free", name: "Text", contextLength: 8192, supportsTools: false }]);
   });
 });
