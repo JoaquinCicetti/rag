@@ -7,6 +7,7 @@ import { createAdminRoutes, type AdminDeps } from "../src/api/admin.ts";
 import { createAdminAccess } from "../src/api/session.ts";
 import { jsonError } from "../src/api/errors.ts";
 import { LinkQueue } from "../src/ingest/linkQueue.ts";
+import type { UploadedSource } from "../src/ingest/remote.ts";
 import type { LLM } from "../src/generation/llm.ts";
 import type { CatalogModel } from "../src/generation/openrouterCatalog.ts";
 import { ModelSettings } from "../src/settings/modelSettings.ts";
@@ -35,10 +36,16 @@ interface Harness {
   app: Hono;
   queue: LinkQueue;
   cleared: Array<string>;
+  uploads: Array<UploadedSource>;
 }
 
 const harness = (password: string = PASSWORD): Harness => {
   const cleared: Array<string> = [];
+  const uploads: Array<UploadedSource> = [];
+  const ingestUpload = async (upload: UploadedSource): Promise<number> => {
+    uploads.push(upload);
+    return 5;
+  };
   const store = {
     clear: async () => {
       cleared.push("clear");
@@ -48,13 +55,13 @@ const harness = (password: string = PASSWORD): Harness => {
     },
   };
   const models = new ModelSettings({ file: settingsFile(), envDefault: "ollama:qwen3.5:35b", hasOpenRouterKey: true, llmFor: fakeLLM, freeOpenRouterModels: async () => CATALOG.map((model) => model.id) });
-  const deps: AdminDeps = { store, embedder: { dim: 4 }, models, catalog: async () => CATALOG };
+  const deps: AdminDeps = { store, embedder: { dim: 4 }, models, catalog: async () => CATALOG, ingestUpload };
   const queue = new LinkQueue(async () => 2);
   const app = new Hono();
   app.use("/admin/*", createAdminAccess(password).guard);
   app.route("/admin", createAdminRoutes(deps, queue));
   app.onError(jsonError);
-  return { app, queue, cleared };
+  return { app, queue, cleared, uploads };
 };
 
 const postLinks = (app: Hono, body: object, password: string = PASSWORD): Response | Promise<Response> =>
@@ -105,6 +112,43 @@ describe("admin links", () => {
     await queue.idle();
     expect(cleared).toEqual(["clear", "ensure"]);
     expect(queue.list()).toEqual([{ url: "https://new.example", status: "done", chunks: 2 }]);
+  });
+});
+
+const postUpload = (app: Hono, url: string, file: File): Response | Promise<Response> => {
+  const body = new FormData();
+  body.set("url", url);
+  body.set("file", file);
+  return app.request("/admin/uploads", { method: "POST", headers: { authorization: `Bearer ${PASSWORD}` }, body });
+};
+
+const pdfFile = (): File => new File(["%PDF-1.4 grain"], "hazard-alert.pdf", { type: "application/pdf" });
+
+describe("admin uploads", () => {
+  test("ingests the file under the link it came from", async () => {
+    const { app, queue, uploads } = harness();
+    const response = await postUpload(app, "https://a.example/hazard-alert.pdf", pdfFile());
+    expect(response.status).toBe(202);
+    await queue.idle();
+    expect(queue.list()).toEqual([{ url: "https://a.example/hazard-alert.pdf", status: "done", chunks: 5 }]);
+    expect(uploads).toEqual([{ url: "https://a.example/hazard-alert.pdf", extension: ".pdf", bytes: new TextEncoder().encode("%PDF-1.4 grain") }]);
+  });
+
+  test("refuses a file with no web link", async () => {
+    const { app, queue } = harness();
+    const response = await postUpload(app, "hazard-alert.pdf", pdfFile());
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "url must be the http or https link the file came from" });
+    expect(queue.list()).toEqual([]);
+  });
+
+  test("refuses a format the parsers do not read", async () => {
+    const { app, queue } = harness();
+    const image = new File(["png"], "photo.png", { type: "image/png" });
+    const response = await postUpload(app, "https://a.example/photo.png", image);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'unsupported file type "image/png"' });
+    expect(queue.list()).toEqual([]);
   });
 });
 

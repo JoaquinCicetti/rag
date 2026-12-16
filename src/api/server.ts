@@ -5,8 +5,8 @@ import { freeModels } from "../generation/openrouterCatalog.ts";
 import { findTrace, readTraces } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
 import { LinkQueue } from "../ingest/linkQueue.ts";
-import { isRemoteSource } from "../ingest/remote.ts";
-import { ingestPath, ingestUrl } from "../pipeline/ingest.ts";
+import { isRemoteSource, type UploadedSource } from "../ingest/remote.ts";
+import { ingestPath, ingestUpload, ingestUrl } from "../pipeline/ingest.ts";
 import { reconstructDocument } from "../retrieval/documents.ts";
 import { vectorSearch } from "../retrieval/search.ts";
 import { createVectorStore } from "../vectorstore/qdrant.ts";
@@ -59,6 +59,11 @@ const ingestLink = async (url: string): Promise<number> => {
   return report.chunks;
 };
 
+const ingestUploaded = async (upload: UploadedSource): Promise<number> => {
+  const report = await ingestUpload(upload, deps);
+  return report.chunks;
+};
+
 const links = new LinkQueue(ingestLink);
 const access = createAdminAccess();
 const requireAdmin = access.guard;
@@ -72,7 +77,7 @@ app.use("/admin/*", requireAdmin);
 app.use("/ingest", requireAdmin);
 app.use("/traces", requireAdmin);
 app.use("/traces/*", requireAdmin);
-app.route("/admin", createAdminRoutes({ ...deps, models, catalog: freeModels }, links));
+app.route("/admin", createAdminRoutes({ ...deps, models, catalog: freeModels, ingestUpload: ingestUploaded }, links));
 
 app.get("/", async (context) => context.html(await uiFile("index.html")));
 

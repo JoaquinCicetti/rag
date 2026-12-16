@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { config } from "../config.ts";
+import { extensionForName, type UploadedSource } from "../ingest/remote.ts";
 import type { LinkQueue } from "../ingest/linkQueue.ts";
 import type { Embedder } from "../embeddings/ollama.ts";
 import type { VectorStore } from "../vectorstore/qdrant.ts";
@@ -10,6 +12,7 @@ export interface AdminDeps {
   embedder: Pick<Embedder, "dim">;
   models: Pick<ModelSettings, "read" | "save">;
   catalog: () => Promise<Array<CatalogModel>>;
+  ingestUpload: (upload: UploadedSource) => Promise<number>;
 }
 
 interface CatalogResult {
@@ -64,6 +67,21 @@ export const createAdminRoutes = (deps: AdminDeps, queue: LinkQueue): Hono => {
 
     const jobs = queue.add(urls.filter(isWebLink));
     return context.json({ jobs }, 202);
+  });
+
+  admin.post("/uploads", async (context) => {
+    const form = await context.req.parseBody();
+    const { url, file } = form;
+    if (!isWebLink(url)) return context.json({ error: "url must be the http or https link the file came from" }, 400);
+    if (!(file instanceof File)) return context.json({ error: "file is required" }, 400);
+    if (file.size > config.remote.maxBytes) return context.json({ error: `file is larger than ${config.remote.maxBytes} bytes` }, 413);
+    const extension = extensionForName(file.type, file.name);
+    if (!extension) return context.json({ error: `unsupported file type "${file.type}"` }, 400);
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const isQueued = queue.addWork(url, () => deps.ingestUpload({ url, extension, bytes }));
+    if (!isQueued) return context.json({ error: "this link is already being ingested" }, 409);
+    return context.json({ jobs: queue.list() }, 202);
   });
 
   admin.get("/models", async (context) => {

@@ -22,6 +22,9 @@
   }
   textarea { resize: vertical; font-size: 14px; }
   #login { max-width: 340px; }
+  #upload { margin-top: 32px; }
+  #upload h2 { font-size: 16px; margin: 0; }
+  #upload .hint { margin: 0; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .spacer { flex: 1; }
   .status { color: var(--muted); font-size: 14px; min-height: 21px; }
@@ -77,6 +80,20 @@
         <button class="action" type="button" id="sign-out">Sign out</button>
       </div>
       <span class="status" id="links-status" role="status"></span>
+    </form>
+    <form id="upload">
+      <h2>Upload a file for a link</h2>
+      <p class="hint">For a site that refuses the fetch: download the file in your browser and upload it with its link. The passages are indexed under the link; the file is not kept.</p>
+      <label>Link the file came from
+        <input id="upload-url" type="url" placeholder="https://www.osha.gov/…/grain-bins.pdf" required>
+      </label>
+      <label>File (PDF, HTML, DOCX, Markdown or text)
+        <input id="upload-file" type="file" accept=".pdf,.html,.htm,.docx,.md,.txt" required>
+      </label>
+      <div class="row">
+        <button class="action" type="submit" id="upload-send">Upload for this link</button>
+      </div>
+      <span class="status" id="upload-status" role="status"></span>
     </form>
     <ul id="jobs"></ul>
 
@@ -255,6 +272,25 @@
       setStatus("links-status", error.message, true);
     }
   };
+
+  const submitUpload = async () => {
+    const body = new FormData();
+    body.set("url", $("upload-url").value.trim());
+    body.set("file", $("upload-file").files[0]);
+    setStatus("upload-status", "Uploading…");
+    const response = await fetch("/admin/uploads", { method: "POST", body });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401) return showLogin();
+    if (!response.ok) return setStatus("upload-status", data.error || `Upload failed (${response.status})`, true);
+    $("upload").reset();
+    setStatus("upload-status", "");
+    followJobs();
+  };
+
+  $("upload").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitUpload();
+  });
 
   $("login").addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -38,7 +38,7 @@ ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──
 | `src/cli/*` | `setup`, `ingest`, `chunks`, `ask`, `traces`, `papers` commands |
 | `src/papers/*` | paper agent, open-access sources, JATS and MathML to markdown |
 | `src/api/server.ts` | Hono: `GET /`, `GET /admin`, `GET /health`, `GET /models`, `GET /markdown.js`, `POST /search`, `POST /ask`, `GET /documents`, `GET /documents/:sourceId`, and behind the admin password `POST /ingest`, `GET /traces` |
-| `src/api/admin.ts` | `GET` and `POST /admin/links`, `GET` and `PUT /admin/models` |
+| `src/api/admin.ts` | `GET` and `POST /admin/links`, `POST /admin/uploads`, `GET` and `PUT /admin/models` |
 | `src/api/session.ts` | admin sign-in: `POST /admin/login`, `POST /admin/logout`, `GET /admin/session`, and the guard that accepts the session cookie or a bearer token |
 | `src/ingest/remote.ts` | fetches a public link, refuses private addresses, picks the parser by content type |
 | `src/ingest/linkQueue.ts` | in-memory queue that ingests links one at a time |

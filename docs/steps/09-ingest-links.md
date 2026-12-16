@@ -41,7 +41,9 @@ A queue in memory. Finished links are not lost on a restart, because they are in
 
 **The server refuses to fetch private addresses.** A server that fetches any URL it is given can be pointed at its own network: the model server, the vector database, a cloud metadata endpoint. Before each request, and again on every redirect, the host name is resolved and refused if any address is loopback, private or link-local. Only `http` and `https` are accepted. What this does not cover: a host that answers with a public address when checked and a private one a moment later.
 
-**Limits.** 20 MB per link (`REMOTE_MAX_BYTES`), 30 s per request (`REMOTE_TIMEOUT_MS`), 5 redirects, 500 links per request.
+**Some sites refuse the fetch.** A server in a datacenter that says who it is gets a 403 from sites that block automated clients (osha.gov did, for every PDF). The app does not pretend to be a browser to get past that. Instead `POST /admin/uploads` takes a file and the link it came from: a person downloads the file in a browser, the bytes go through the same parsers, and the document is stored under the link exactly as if it had been fetched. The file is not kept. The cost is that the server takes the uploader's word that the file is what the link serves.
+
+**Limits.** 20 MB per link (`REMOTE_MAX_BYTES`), 30 s per request (`REMOTE_TIMEOUT_MS`), 5 redirects, 500 links per request. An uploaded file has the same 20 MB limit.
 
 **Changing topic is one request.** `POST /admin/links` with `replace: true` empties the index and queues the new list. It is refused while links are still being ingested, so a late chunk from the old topic cannot land in the new index.
 

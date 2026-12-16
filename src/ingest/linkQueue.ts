@@ -9,8 +9,11 @@ export interface LinkJob {
 
 export type IngestLink = (url: string) => Promise<number>;
 
+export type LinkWork = () => Promise<number>;
+
 export class LinkQueue {
   private readonly jobs = new Map<string, LinkJob>();
+  private readonly work = new Map<string, LinkWork>();
   private readonly ingest: IngestLink;
   private draining: Promise<void> | undefined;
 
@@ -20,12 +23,13 @@ export class LinkQueue {
 
   add(urls: Array<string>): Array<LinkJob> {
     for (const url of urls) {
-      const known = this.jobs.get(url);
-      const isBusy = known?.status === "running" || known?.status === "pending";
-      if (!isBusy) this.jobs.set(url, { url, status: "pending" });
+      this.enqueue(url, () => this.ingest(url));
     }
-    this.draining ??= this.drain();
     return this.list();
+  }
+
+  addWork(url: string, work: LinkWork): boolean {
+    return this.enqueue(url, work);
   }
 
   list(): Array<LinkJob> {
@@ -41,12 +45,27 @@ export class LinkQueue {
 
   cancelPending(): void {
     for (const job of this.list()) {
-      if (job.status === "pending") this.jobs.delete(job.url);
+      if (job.status === "pending") this.forget(job.url);
     }
   }
 
   async idle(): Promise<void> {
     await this.draining;
+  }
+
+  private enqueue(url: string, work: LinkWork): boolean {
+    const known = this.jobs.get(url);
+    const isBusy = known?.status === "running" || known?.status === "pending";
+    if (isBusy) return false;
+    this.jobs.set(url, { url, status: "pending" });
+    this.work.set(url, work);
+    this.draining ??= this.drain();
+    return true;
+  }
+
+  private forget(url: string): void {
+    this.jobs.delete(url);
+    this.work.delete(url);
   }
 
   private nextPending(): LinkJob | undefined {
@@ -64,8 +83,11 @@ export class LinkQueue {
 
   private async run(job: LinkJob): Promise<void> {
     job.status = "running";
+    const work = this.work.get(job.url);
+    this.work.delete(job.url);
     try {
-      job.chunks = await this.ingest(job.url);
+      if (!work) throw new Error(`nothing to ingest for ${job.url}`);
+      job.chunks = await work();
       job.status = "done";
     } catch (error) {
       job.error = error instanceof Error ? error.message : String(error);
