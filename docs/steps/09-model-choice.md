@@ -1,6 +1,6 @@
 # Step 9 (partial): choose the model
 
-Objective: answer faster on a small server without giving up the local model. The admin decides which models are offered and which one answers by default; a visitor picks one of those for each question. Embeddings stay on Ollama `bge-m3`, so the index does not change.
+Objective: answer faster on a small server without giving up the local model. The admin decides which models are offered and which one answers by default; a visitor picks one of those for each question. Embeddings are a separate choice, made in [the embeddings step](./09-embeddings.md).
 
 ## Options
 
@@ -41,7 +41,7 @@ A JSON file, `SETTINGS_FILE` (`data/settings/models.json`, `/data/settings/model
 
 **OpenRouter speaks the OpenAI format.** `OpenRouterLLM` (`src/generation/openrouter.ts`) maps the conversation to `/chat/completions`, tools included, so the paper agent works with free models that support tools. Models that write a tool call as text go through the same inline parser as Ollama.
 
-**The admin picks from the free catalog.** `/admin` lists OpenRouter's models whose prompt and completion both cost 0, cached for ten minutes, and accepts any other id typed by hand. An OpenRouter model can only be offered when `OPENROUTER_API_KEY` is set.
+**The admin picks from the free catalog.** `/admin` lists OpenRouter's models whose prompt and completion both cost 0 and that write only text (music models such as Lyria are free too, and would be useless here), cached for ten minutes, and accepts any other id typed by hand. An OpenRouter model can only be offered when `OPENROUTER_API_KEY` is set.
 
 **Only free OpenRouter models.** Saving the list checks every OpenRouter model against the free catalog and refuses the rest, so a typed id can't start spending money. The real cap is on OpenRouter's side: give the app its own key with a credit limit and no auto top-up.
 

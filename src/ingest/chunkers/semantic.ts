@@ -1,4 +1,4 @@
-import type { Embedder } from "../../embeddings/ollama.ts";
+import type { Embedder } from "../../embeddings/embedder.ts";
 import type { Span } from "../../types.ts";
 import { shift } from "../spans.ts";
 import { assertChunkOptions, fixedSizeSpans, type FixedChunkOptions } from "./fixed.ts";

@@ -13,12 +13,17 @@ interface OpenRouterPricing {
   completion?: string;
 }
 
+interface OpenRouterArchitecture {
+  output_modalities?: Array<string>;
+}
+
 interface OpenRouterModel {
   id: string;
   name?: string;
   context_length?: number;
   pricing?: OpenRouterPricing;
   supported_parameters?: Array<string>;
+  architecture?: OpenRouterArchitecture;
 }
 
 interface OpenRouterModelList {
@@ -31,6 +36,13 @@ const FREE_PRICE = "0";
 const isFree = (model: OpenRouterModel): boolean =>
   model.pricing?.prompt === FREE_PRICE && model.pricing?.completion === FREE_PRICE;
 
+const writesText = (model: OpenRouterModel): boolean => {
+  const outputs = model.architecture?.output_modalities ?? [];
+  return outputs.length === 1 && outputs[0] === "text";
+};
+
+const isFreeTextModel = (model: OpenRouterModel): boolean => isFree(model) && writesText(model);
+
 const toCatalogModel = (model: OpenRouterModel): CatalogModel => ({
   id: model.id,
   name: model.name ?? model.id,
@@ -39,7 +51,7 @@ const toCatalogModel = (model: OpenRouterModel): CatalogModel => ({
 });
 
 export const parseFreeModels = (list: OpenRouterModelList): Array<CatalogModel> => {
-  const free = list.data.filter(isFree).map(toCatalogModel);
+  const free = list.data.filter(isFreeTextModel).map(toCatalogModel);
   return free.sort((first, second) => first.name.localeCompare(second.name));
 };
 

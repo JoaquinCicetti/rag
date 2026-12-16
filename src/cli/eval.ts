@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { createEmbedder } from "../embeddings/ollama.ts";
+import { createEmbedder } from "../embeddings/embedder.ts";
 import { loadDataset } from "../eval/dataset.ts";
 import { evaluate, type QuestionResult, type Retriever } from "../eval/evaluate.ts";
 import { vectorSearch } from "../retrieval/search.ts";

@@ -1,5 +1,5 @@
 import { config } from "../config.ts";
-import type { Embedder } from "../embeddings/ollama.ts";
+import type { Embedder } from "../embeddings/embedder.ts";
 import { inSpan, type Trace } from "../observability/trace.ts";
 import type { RetrievedChunk, SearchTimings } from "../types.ts";
 import type { SearchFilter, VectorStore } from "../vectorstore/qdrant.ts";
@@ -30,7 +30,7 @@ export const vectorSearch = async (
 
   const startedAt = performance.now();
   const vector = await inSpan(options?.trace, "embed", async (span) => {
-    const { embeddings, stats } = await deps.embedder.embedWithStats([query]);
+    const { embeddings, stats } = await deps.embedder.embedWithStats([query], "query");
     span.set({ model: deps.embedder.model, inputTokens: stats.inputTokens, loadMs: stats.loadMs });
     const [embedding] = embeddings;
     if (!embedding) throw new Error("empty embedding");

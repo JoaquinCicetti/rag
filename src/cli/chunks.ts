@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { config } from "../config.ts";
-import { createEmbedder } from "../embeddings/ollama.ts";
+import { createEmbedder } from "../embeddings/embedder.ts";
 import { CHUNK_STRATEGIES, chunkDocument, parseStrategy } from "../ingest/chunk.ts";
 import { loadDocuments } from "../ingest/loaders.ts";
 import { parseSections, sectionsWithBodyIn } from "../ingest/structure.ts";

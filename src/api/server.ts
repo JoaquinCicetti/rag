@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { config } from "../config.ts";
-import { createEmbedder } from "../embeddings/ollama.ts";
+import { createEmbedder } from "../embeddings/embedder.ts";
 import { freeModels } from "../generation/openrouterCatalog.ts";
 import { findTrace, readTraces } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";

@@ -24,4 +24,5 @@ Each row is a run of `bun run eval` on the same dataset. Everything is recorded,
 | BM25 only | Worse than vector for paraphrased questions, better for those naming symbols or authors |
 | Hybrid (vector + BM25, RRF) | Increases recall@1 because each method retrieves what the other misses |
 | Re-ranking of top 20 | Increases recall@1 and mrr without touching recall@10 |
+| Embeddings `nemotron-3.5-embed-1b:free` on OpenRouter (2048) | Close to `bge-m3` (within 2.6 points of recall@5); if not, try the 8B |
 | Chunking `paragraph` and `heading` | Fewer cuts mid-sentence improve the order |
