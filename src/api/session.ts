@@ -3,6 +3,7 @@ import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { config } from "../config.ts";
 import { clientOf } from "./client.ts";
+import { createTwoFactor } from "./twoFactor.ts";
 
 export interface AdminAccess {
   guard: MiddlewareHandler;
@@ -11,10 +12,12 @@ export interface AdminAccess {
 
 export interface AdminAccessOptions {
   failedLoginDelayMs: number;
+  totpSecret: string;
 }
 
 interface LoginBody {
   password?: unknown;
+  code?: unknown;
 }
 
 interface Attempts {
@@ -27,7 +30,10 @@ const SESSION_MS = 12 * 60 * 60 * 1000;
 const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const BEARER = /^Bearer (.+)$/;
-const DEFAULT_OPTIONS: AdminAccessOptions = Object.freeze({ failedLoginDelayMs: 600 });
+const DEFAULT_OPTIONS: AdminAccessOptions = Object.freeze({
+  failedLoginDelayMs: 600,
+  totpSecret: config.api.adminTotpSecret,
+});
 
 const emptyBody = (): LoginBody => ({});
 
@@ -48,6 +54,7 @@ export const createAdminAccess = (
 ): AdminAccess => {
   const sessions = new Map<string, number>();
   const attempts = new Map<string, Attempts>();
+  const twoFactor = createTwoFactor(options.totpSecret);
 
   const hasSession = (context: Context): boolean => {
     const token = getCookie(context, COOKIE);
@@ -56,10 +63,7 @@ export const createAdminAccess = (
     return expires !== undefined && expires > Date.now();
   };
 
-  const hasBearer = (context: Context): boolean => {
-    const header = context.req.header("authorization") ?? "";
-    return sameSecret(header.match(BEARER)?.[1], password);
-  };
+  const bearerOf = (context: Context): string | undefined => context.req.header("authorization")?.match(BEARER)?.[1];
 
   const takeAttempt = (client: string): boolean => {
     const now = Date.now();
@@ -90,23 +94,32 @@ export const createAdminAccess = (
 
   const guard: MiddlewareHandler = async (context, next) => {
     if (password === "") return context.json({ error: "admin is disabled: set ADMIN_PASSWORD" }, 403);
-    if (!hasSession(context) && !hasBearer(context)) {
-      return context.json({ error: "wrong or missing admin password" }, 401);
-    }
-    await next();
+    if (hasSession(context)) return next();
+    const bearer = bearerOf(context);
+    if (bearer === undefined) return context.json({ error: "wrong or missing admin password" }, 401);
+    // The password alone must not skip the code, so scripts sign in at /admin/login and keep the cookie.
+    if (twoFactor.enabled) return context.json({ error: "two-factor is on: sign in at /admin/login" }, 401);
+    const client = clientOf(context);
+    if (!takeAttempt(client)) return context.json({ error: "too many attempts, try again later" }, 429);
+    if (!sameSecret(bearer, password)) return context.json({ error: "wrong or missing admin password" }, 401);
+    attempts.delete(client);
+    return next();
   };
 
   const routes = new Hono();
 
-  routes.get("/session", (context) => context.json({ admin: hasSession(context), enabled: password !== "" }));
+  routes.get("/session", (context) =>
+    context.json({ admin: hasSession(context), enabled: password !== "", twoFactor: twoFactor.enabled }),
+  );
 
   routes.post("/login", async (context) => {
     const client = clientOf(context);
     if (!takeAttempt(client)) return context.json({ error: "too many attempts, try again later" }, 429);
     const body = (await context.req.json().catch(emptyBody)) as LoginBody;
-    if (!sameSecret(body.password, password)) {
+    // The code is only looked at after the right password, so a guess cannot use one up.
+    if (!sameSecret(body.password, password) || !twoFactor.accepts(body.code)) {
       await sleep(options.failedLoginDelayMs);
-      return context.json({ error: "wrong password" }, 401);
+      return context.json({ error: twoFactor.enabled ? "wrong password or code" : "wrong password" }, 401);
     }
     attempts.delete(client);
     startSession(context);

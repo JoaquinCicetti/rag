@@ -74,6 +74,7 @@ export const config = {
     host: env("API_HOST", "127.0.0.1"),
     port: envInt("PORT", 3000),
     adminPassword: env("ADMIN_PASSWORD", ""),
+    adminTotpSecret: env("ADMIN_TOTP_SECRET", ""),
     askEnabled: env("ASK_ENABLED", "true") !== "false",
     askPerMinute: envInt("ASK_PER_MINUTE", 5),
     askPerDay: envInt("ASK_PER_DAY", 50),
