@@ -40,6 +40,7 @@ ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──
 | `src/api/server.ts` | Hono: `GET /`, `GET /admin`, `GET /health`, `GET /models`, `GET /markdown.js`, `POST /search`, `POST /ask`, `GET /documents`, `GET /documents/:sourceId`, and behind the admin password `POST /ingest`, `GET /traces` |
 | `src/api/admin.ts` | `GET` and `POST /admin/links`, `POST /admin/uploads`, `GET` and `PUT /admin/models` |
 | `src/api/session.ts` | admin sign-in: `POST /admin/login`, `POST /admin/logout`, `GET /admin/session`, and the guard that accepts the session cookie or a bearer token |
+| `src/api/twoFactor.ts` | the optional code from an authenticator app (RFC 6238), off without `ADMIN_TOTP_SECRET` |
 | `src/ingest/remote.ts` | fetches a public link, refuses private addresses, picks the parser by content type |
 | `src/ingest/linkQueue.ts` | in-memory queue that ingests links one at a time |
 | `src/ui/index.html` | search and document viewer, one file with no build step |

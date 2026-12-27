@@ -68,6 +68,7 @@ All settings live in `.env` (see `.env.example` for every key and its default). 
 - `CHUNK_STRATEGY=fixed|paragraph|heading|semantic`, `CHUNK_SIZE`, `CHUNK_OVERLAP`. `semantic` embeds every sentence at ingest, so it is much slower.
 - `TOP_K`, `CONTEXT_MAX_CHARS`.
 - `ADMIN_PASSWORD`: required by `/admin/*`, `/ingest` and `/traces`. Empty (the default) turns them off.
+- `ADMIN_TOTP_SECRET`: optional, 32 or more base32 characters. When set, signing in to the admin also needs a code from an authenticator app that holds the same key.
 - `ASK_ENABLED=false`: turns off `/ask` and hides the button, for a search-only server.
 - `ASK_PER_MINUTE`, `ASK_PER_DAY`: questions per visitor (5 and 50 by default, 0 turns one off). Visitors are told apart by `cf-connecting-ip`, so without Cloudflare in front everyone shares one count.
 - `REMOTE_MAX_BYTES`, `REMOTE_TIMEOUT_MS`: limits for [ingesting by link](steps/09-ingest-links.md).

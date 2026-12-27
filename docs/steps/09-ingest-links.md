@@ -21,7 +21,7 @@ Only the chunks are kept. A citation points at the link, and re-ingesting is one
 | One admin password | One line of configuration | One shared secret, no per-user history |
 | Accounts and roles | The real answer for many users | Far more than one maintainer needs |
 
-One admin password. The page at `/admin` asks for it once and keeps a 12-hour session in an HTTP-only cookie, so the browser never stores the password itself; five wrong attempts in 15 minutes lock that visitor out. Scripts can still send it as a bearer token. With no `ADMIN_PASSWORD` set, the admin routes refuse every request.
+One admin password. The page at `/admin` asks for it once and keeps a 12-hour session in an HTTP-only cookie, so the browser never stores the password itself; five wrong attempts in 15 minutes lock that visitor out. Scripts can still send it as a bearer token, and a wrong token counts as an attempt. With `ADMIN_TOTP_SECRET` set, signing in also asks for a code from an authenticator app and the bearer token is refused: a script signs in at `POST /admin/login` with `password` and `code`, and keeps the cookie. With no `ADMIN_PASSWORD` set, the admin routes refuse every request.
 
 **How a batch of links is processed.**
 
