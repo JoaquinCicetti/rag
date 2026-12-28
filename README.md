@@ -69,7 +69,7 @@ Retrieval is scored against a question set where each question points at the sou
 
 ```bash
 bun run eval:generate data/papers --count 40 --out data/eval/papers.jsonl   # LLM writes questions from random passages
-bun run eval data/eval/papers.jsonl --top-k 5 --misses                      # recall@k, precision@k, MRR, nDCG
+bun run eval data/eval/papers.jsonl --strategy vector,bm25,hybrid           # recall@k, precision@k, MRR, nDCG
 ```
 
 ## Docs

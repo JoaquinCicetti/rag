@@ -38,7 +38,7 @@ Character range was chosen.
 - Only one passage is marked as relevant, even if others also answer. Precision is underestimated.
 - Some questions depend on context ("what statistical software was used?") and don't have a single answer in the corpus. These should be reviewed manually and deleted.
 
-**A retriever is a function.** `Retriever = (question, topK) => chunks`. Each new experiment implements that signature and runs against the same dataset.
+**A retriever is a function.** `Retriever = (question, topK) => chunks`. `--strategy` takes several, separated by commas, and prints one row for each. Each new experiment implements that signature and runs against the same dataset.
 
 ## Metrics
 
@@ -77,7 +77,7 @@ With 39 questions, one question moves recall by 2.6 points. Differences smaller 
 
 ```bash
 bun run eval:generate data/papers --count 40 --out data/eval/papers.jsonl
-bun run eval data/eval/papers.jsonl --top-k 5 --label vector --misses
+bun run eval data/eval/papers.jsonl --strategy vector --misses
 ```
 
-The dataset is generated with the same root used in `ingest`, because `sourcePath` is relative to it. Each run is saved in `data/eval/runs/<label>.json` and annotated in the [log](../experiments.md).
+The dataset is generated with the same root used in `ingest`, because `sourcePath` is relative to it. One run prints the metrics at k = 1, 5 and 10 (and at `--top-k` when it is larger). Each run is saved in `data/eval/runs/<strategy>.json` (`<label>-<strategy>.json` with `--label`) and annotated in the [log](../experiments.md).
