@@ -33,6 +33,12 @@ const describeSearch = (attrs: Attrs): Array<string> => {
   return [`${attrs.store ?? ""}  top-k ${count(attrs.topK)}, ${count(attrs.returned)} returned, ${range}`];
 };
 
+const describeRerank = (attrs: Attrs): Array<string> => {
+  const tokens = numberOf(attrs.totalTokens) !== undefined ? `  ${count(attrs.totalTokens)} tok` : "";
+  const cost = numberOf(attrs.costUsd) ? `  $${attrs.costUsd}` : "";
+  return [`${attrs.model ?? ""}  ${count(attrs.candidates)} candidates${tokens}${cost}`];
+};
+
 const describeContext = (attrs: Attrs): Array<string> => {
   const considered = numberOf(attrs.included)! + numberOf(attrs.dropped)!;
   const tokens = approxTokens(numberOf(attrs.chars) ?? 0);
@@ -72,7 +78,11 @@ const describe = (span: SpanRecord): Array<string> => {
     case "embed":
       return describeEmbed(attrs);
     case "search":
+    case "lexical":
+    case "fuse":
       return describeSearch(attrs);
+    case "rerank":
+      return describeRerank(attrs);
     case "context":
       return describeContext(attrs);
     case "generate":

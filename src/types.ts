@@ -44,6 +44,7 @@ export interface Chunk {
 
 export interface RetrievedChunk extends Chunk {
   score: number;
+  rerankScore?: number;
 }
 
 export interface Citation {
@@ -90,6 +91,7 @@ export interface ContextStats {
 export interface SearchTimings {
   embedMs: number;
   searchMs: number;
+  rerankMs?: number;
 }
 
 export interface AnswerTimings extends SearchTimings {

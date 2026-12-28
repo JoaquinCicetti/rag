@@ -1,16 +1,18 @@
 import { parseArgs } from "node:util";
-import { createEmbedder } from "../embeddings/embedder.ts";
+import { config } from "../config.ts";
 import { createLLM } from "../generation/models.ts";
 import { formatTrace } from "../observability/format.ts";
 import { findTrace } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
-import { createVectorStore } from "../vectorstore/qdrant.ts";
+import { createRetrieveDeps } from "../retrieval/deps.ts";
+import { SEARCH_STRATEGIES, parseSearchStrategy } from "../retrieval/strategy.ts";
 
 const { values, positionals } = parseArgs({
   args: Bun.argv.slice(2),
   allowPositionals: true,
   options: {
     "top-k": { type: "string", short: "k" },
+    strategy: { type: "string", default: config.retrieval.strategy },
     json: { type: "boolean", default: false },
     "show-context": { type: "boolean", default: false },
     trace: { type: "boolean", default: false },
@@ -19,14 +21,15 @@ const { values, positionals } = parseArgs({
 
 const question = positionals.join(" ").trim();
 if (!question) {
-  console.error('usage: bun run ask "question" [--top-k 5] [--json] [--show-context] [--trace]');
+  console.error(`usage: bun run ask "question" [--top-k 5] [--strategy ${SEARCH_STRATEGIES.join("|")}] [--json] [--show-context] [--trace]`);
   process.exit(1);
 }
 
+const strategy = parseSearchStrategy(values.strategy);
 const answer = await ask(
   question,
-  { embedder: createEmbedder(), store: createVectorStore(), llm: createLLM() },
-  { topK: values["top-k"] ? Number(values["top-k"]) : undefined },
+  { ...createRetrieveDeps([strategy]), llm: createLLM() },
+  { topK: values["top-k"] ? Number(values["top-k"]) : undefined, strategy },
 );
 
 if (values.json) {
@@ -55,9 +58,10 @@ const speed = usage?.outputTokens && usage.evalMs ? ` ${(usage.outputTokens / (u
 const tokens = usage
   ? ` | tokens in=${orUnknown(usage.inputTokens)} (cached ${orUnknown(usage.cachedInputTokens)}) out=${orUnknown(usage.outputTokens)}${speed}`
   : "";
+const rerank = timings.rerankMs === undefined ? "" : ` rerank=${timings.rerankMs.toFixed(0)}ms`;
 const contextSize = answer.context ? ` | context ${answer.context.chars}/${answer.context.budget} chars` : "";
 console.log(
-  `\nmodel=${answer.model} embed=${timings.embedMs.toFixed(0)}ms search=${timings.searchMs.toFixed(0)}ms generate=${timings.generateMs.toFixed(0)}ms total=${timings.totalMs.toFixed(0)}ms${contextSize}${tokens}`,
+  `\nmodel=${answer.model} embed=${timings.embedMs.toFixed(0)}ms search=${timings.searchMs.toFixed(0)}ms${rerank} generate=${timings.generateMs.toFixed(0)}ms total=${timings.totalMs.toFixed(0)}ms${contextSize}${tokens}`,
 );
 
 if (values.trace) {

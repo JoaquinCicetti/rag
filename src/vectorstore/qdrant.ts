@@ -11,6 +11,7 @@ export interface VectorStore {
   clear(): Promise<void>;
   listDocuments(): Promise<Array<DocumentInfo>>;
   chunksForSource(sourceId: string): Promise<Array<Chunk>>;
+  allChunks(): Promise<Array<Chunk>>;
 }
 
 export interface SearchFilter {
@@ -41,6 +42,11 @@ type ScrollPoint = Awaited<ReturnType<QdrantClient["scroll"]>>["points"][number]
 
 const SCROLL_PAGE_SIZE = 256;
 const DOCUMENT_FIELDS = ["sourceId", "sourcePath", "title", "format"];
+
+const toChunk = (point: ScrollPoint): Chunk => {
+  const { text, ...metadata } = point.payload as unknown as Payload;
+  return { id: String(point.id), text, metadata };
+};
 
 export class QdrantStore implements VectorStore {
   readonly client: QdrantClient;
@@ -145,10 +151,12 @@ export class QdrantStore implements VectorStore {
       with_payload: true,
       filter: { must: [{ key: "sourceId", match: { value: sourceId } }] },
     });
-    return points.map((point) => {
-      const { text, ...metadata } = point.payload as unknown as Payload;
-      return { id: String(point.id), text, metadata };
-    });
+    return points.map(toChunk);
+  }
+
+  async allChunks(): Promise<Array<Chunk>> {
+    const points = await this.scrollAll({ with_payload: true });
+    return points.map(toChunk);
   }
 
   private async exists(): Promise<boolean> {
