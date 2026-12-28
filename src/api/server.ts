@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { config } from "../config.ts";
-import { createEmbedder } from "../embeddings/embedder.ts";
 import { freeModels } from "../generation/openrouterCatalog.ts";
 import { findTrace, readTraces } from "../observability/trace.ts";
 import { ask } from "../pipeline/ask.ts";
@@ -8,8 +7,8 @@ import { LinkQueue } from "../ingest/linkQueue.ts";
 import { isRemoteSource, type UploadedSource } from "../ingest/remote.ts";
 import { ingestPath, ingestUpload, ingestUrl } from "../pipeline/ingest.ts";
 import { reconstructDocument } from "../retrieval/documents.ts";
-import { vectorSearch } from "../retrieval/search.ts";
-import { createVectorStore } from "../vectorstore/qdrant.ts";
+import { createRetrieveDeps } from "../retrieval/deps.ts";
+import { retrieve } from "../retrieval/retrieve.ts";
 import { createModelSettings, InvalidModelError } from "../settings/modelSettings.ts";
 import { createAdminRoutes } from "./admin.ts";
 import { createAdminAccess } from "./session.ts";
@@ -41,7 +40,7 @@ const uiFile = (name: string): Promise<string> => Bun.file(new URL(name, UI_FILE
 const transpiler = new Bun.Transpiler({ loader: "ts" });
 
 const models = createModelSettings();
-const deps = { embedder: createEmbedder(), store: createVectorStore() };
+const deps = createRetrieveDeps([config.retrieval.strategy]);
 
 const probe = async (url: string): Promise<string> => {
   try {
@@ -127,7 +126,7 @@ app.get("/models", async (context) => {
 app.post("/search", async (context) => {
   const body = (await context.req.json().catch(emptyBody)) as SearchBody;
   if (!body.query?.trim()) return context.json({ error: "query is required" }, 400);
-  const result = await vectorSearch(body.query.trim(), deps, { topK: body.topK });
+  const result = await retrieve(body.query.trim(), deps, { topK: body.topK, skipRerank: true });
   return context.json(result);
 });
 

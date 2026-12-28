@@ -20,6 +20,15 @@ export interface SearchDeps {
   store: VectorStore;
 }
 
+interface TracedHit {
+  id: string;
+  score: number;
+  source: string;
+}
+
+export const describeHits = (hits: Array<RetrievedChunk>): Array<TracedHit> =>
+  hits.map((hit) => ({ id: hit.id, score: hit.score, source: `${hit.metadata.sourcePath}#chunk${hit.metadata.chunkIndex}` }));
+
 export const vectorSearch = async (
   query: string,
   deps: SearchDeps,
@@ -44,11 +53,7 @@ export const vectorSearch = async (
       topK,
       returned: hits.length,
       ...(filter ? { filter } : {}),
-      hits: hits.map((hit) => ({
-        id: hit.id,
-        score: hit.score,
-        source: `${hit.metadata.sourcePath}#chunk${hit.metadata.chunkIndex}`,
-      })),
+      hits: describeHits(hits),
     });
     return hits;
   });

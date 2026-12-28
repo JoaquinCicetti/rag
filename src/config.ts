@@ -1,4 +1,5 @@
 import { parseStrategy } from "./ingest/chunk.ts";
+import { parseSearchStrategy } from "./retrieval/strategy.ts";
 
 const env = (key: string, fallback: string): string => {
   const value = process.env[key];
@@ -27,6 +28,16 @@ const isEmbedProvider = (value: string): value is EmbedProvider => EMBED_PROVIDE
 const parseEmbedProvider = (value: string): EmbedProvider => {
   if (isEmbedProvider(value)) return value;
   throw new Error(`EMBED_PROVIDER must be one of ${EMBED_PROVIDERS.join(", ")}, got "${value}"`);
+};
+
+export const RERANK_PROVIDERS = ["openrouter", "llamacpp"] as const;
+export type RerankProvider = (typeof RERANK_PROVIDERS)[number];
+
+const isRerankProvider = (value: string): value is RerankProvider => RERANK_PROVIDERS.some((provider) => provider === value);
+
+const parseRerankProvider = (value: string): RerankProvider => {
+  if (isRerankProvider(value)) return value;
+  throw new Error(`RERANK_PROVIDER must be one of ${RERANK_PROVIDERS.join(", ")}, got "${value}"`);
 };
 
 export const config = {
@@ -66,6 +77,14 @@ export const config = {
   },
   retrieval: {
     topK: envInt("TOP_K", 5),
+    strategy: parseSearchStrategy(env("SEARCH_STRATEGY", "vector")),
+    candidates: envInt("SEARCH_CANDIDATES", 20),
+  },
+  rerank: {
+    provider: parseRerankProvider(env("RERANK_PROVIDER", "openrouter")),
+    model: env("RERANK_MODEL", "nvidia/nemotron-3.5-rerank-8b:free"),
+    url: env("RERANK_URL", "http://127.0.0.1:8081/v1"),
+    timeoutMs: envInt("RERANK_TIMEOUT_MS", 8000),
   },
   context: {
     maxChars: envInt("CONTEXT_MAX_CHARS", 12000),

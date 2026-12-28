@@ -2,17 +2,19 @@ import { buildContext } from "../generation/context.ts";
 import type { ChatMessage, LLM } from "../generation/llm.ts";
 import { NO_INFO, SYSTEM_PROMPT, userPrompt } from "../generation/prompt.ts";
 import { Trace, writeTrace } from "../observability/trace.ts";
-import { vectorSearch, type SearchDeps } from "../retrieval/search.ts";
+import { retrieve, type RetrieveDeps } from "../retrieval/retrieve.ts";
 import type { Answer } from "../types.ts";
+import type { SearchStrategy } from "../retrieval/strategy.ts";
 import type { SearchFilter } from "../vectorstore/qdrant.ts";
 
 export interface AskOptions {
   topK?: number;
   filter?: SearchFilter;
   maxContextChars?: number;
+  strategy?: SearchStrategy;
 }
 
-export interface AskDeps extends SearchDeps {
+export interface AskDeps extends RetrieveDeps {
   llm: LLM;
 }
 
@@ -38,7 +40,12 @@ const run = async (
   trace: Trace,
 ): Promise<Answer> => {
   const startedAt = performance.now();
-  const { chunks, timings } = await vectorSearch(question, deps, { topK: options?.topK, filter: options?.filter, trace });
+  const { chunks, timings } = await retrieve(question, deps, {
+    topK: options?.topK,
+    filter: options?.filter,
+    strategy: options?.strategy,
+    trace,
+  });
 
   if (chunks.length === 0) {
     trace.set({ outcome: "no-chunks" });
