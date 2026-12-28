@@ -19,11 +19,22 @@ export interface QuestionResult extends Scores {
   ms: number;
 }
 
+export interface CutoffScores {
+  k: number;
+  mean: Scores;
+}
+
+export interface EvaluateOptions {
+  cutoffs?: Array<number>;
+  pauseMs?: number;
+}
+
 export interface EvalReport {
   label: string;
   topK: number;
   questions: number;
   mean: Scores;
+  cutoffs: Array<CutoffScores>;
   meanMs: number;
   results: Array<QuestionResult>;
 }
@@ -56,26 +67,54 @@ export const meanScores = (results: Array<Scores>): Scores => {
   return mean;
 };
 
+export interface RankChanges {
+  better: number;
+  worse: number;
+}
+
+const rankOf = (result: QuestionResult | undefined): number => result?.firstRelevantRank ?? Number.POSITIVE_INFINITY;
+
+// Counts questions instead of averaging them: with few questions it shows whether a gain is broad or two lucky ones.
+export const rankChanges = (baseline: Array<QuestionResult>, other: Array<QuestionResult>): RankChanges => {
+  const before = new Map(baseline.map((result) => [result.id, result]));
+  const changes: RankChanges = { better: 0, worse: 0 };
+  for (const result of other) {
+    const from = rankOf(before.get(result.id));
+    const to = rankOf(result);
+    if (to < from) changes.better++;
+    if (to > from) changes.worse++;
+  }
+  return changes;
+};
+
 export const evaluate = async (
   label: string,
   dataset: Array<EvalQuestion>,
   retrieve: Retriever,
   topK: number,
+  options?: EvaluateOptions,
 ): Promise<EvalReport> => {
   const results: Array<QuestionResult> = [];
+  const retrieved: Array<Array<RetrievedChunk>> = [];
   for (const question of dataset) {
+    if (options?.pauseMs && results.length > 0) await Bun.sleep(options.pauseMs);
     const startedAt = performance.now();
     const chunks = await retrieve(question.question, topK);
     const ms = performance.now() - startedAt;
+    retrieved.push(chunks);
     const scores = scoreQuestion(question, chunks, topK);
     const firstRelevantRank = scores.mrr > 0 ? Math.round(1 / scores.mrr) : undefined;
     results.push({ id: question.id, question: question.question, ...scores, firstRelevantRank, ms });
   }
+  const scoresAt = (k: number): Scores =>
+    meanScores(dataset.map((question, index) => scoreQuestion(question, (retrieved[index] ?? []).slice(0, k), k)));
+  const cutoffs = (options?.cutoffs ?? [topK]).map((k) => ({ k, mean: scoresAt(k) }));
   return {
     label,
     topK,
     questions: results.length,
     mean: meanScores(results),
+    cutoffs,
     meanMs: average(results.map((result) => result.ms)),
     results,
   };
