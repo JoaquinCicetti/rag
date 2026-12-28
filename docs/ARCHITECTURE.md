@@ -7,7 +7,7 @@ Current state: step 2 (ingestion and chunking). This document is updated as each
 ```
 INGEST   file/dir ──► loaders (md, txt, pdf, html, docx ──► markdown) ──► chunk (fixed | paragraph | heading | semantic) ──► embed (Ollama bge-m3) ──► Qdrant upsert
                                           │ stable ids: uuid(sha256(sourceId:start:end))
-ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──► context builder ([n] + source) ──► LLM (Ollama qwen3.5:35b) ──► answer + citations
+ASK      question ──► search (vector | bm25 | hybrid) ──► re-rank (optional) ──► context builder ([n] + source) ──► LLM (Ollama qwen3.5:35b) ──► answer + citations
 ```
 
 ## Module map
@@ -24,7 +24,15 @@ ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──
 | `src/ingest/ids.ts` | deterministic source and chunk ids |
 | `src/embeddings/ollama.ts` | `Embedder` interface + Ollama implementation |
 | `src/vectorstore/qdrant.ts` | `VectorStore` interface + Qdrant implementation |
-| `src/retrieval/search.ts` | vector search (hybrid + re-rank land here in step 3) |
+| `src/retrieval/retrieve.ts` | runs the chosen search strategy: first stage, then optional re-ranking; keeps the first order if the re-ranker fails |
+| `src/retrieval/strategy.ts` | the strategies (`vector`, `bm25`, `hybrid`, `rerank`, `hybrid-rerank`) and the stages of each |
+| `src/retrieval/search.ts` | vector search |
+| `src/retrieval/bm25.ts` | tokenizer, inverted index and BM25 scoring, also run by the docs in the browser |
+| `src/retrieval/lexical.ts` | BM25 over the chunks stored in Qdrant, kept in memory for a minute |
+| `src/retrieval/fusion.ts` | reciprocal rank fusion |
+| `src/retrieval/rerank.ts` | reorders the candidates by the re-ranker's scores and traces it |
+| `src/retrieval/reranker.ts` | `Reranker` interface + HTTP client for OpenRouter and `llama.cpp` |
+| `src/retrieval/deps.ts` | creates what the chosen strategies need |
 | `src/retrieval/documents.ts` | rebuilds a document's text from its chunks, keeping offsets exact |
 | `src/generation/context.ts` | numbered context block with a char budget |
 | `src/generation/prompt.ts` | system prompt, "no info" sentence |
@@ -47,7 +55,7 @@ ASK      question ──► embed ──► Qdrant search (cosine, top-k) ──
 ## Design rules
 
 - Every external call is plain `fetch` or a thin client. No orchestration framework until the roadmap says so.
-- Interfaces (`Embedder`, `VectorStore`, `LLM`) exist so implementations can be swapped and later compared in the evaluation step.
+- Interfaces (`Embedder`, `VectorStore`, `Reranker`, `LLM`) exist so implementations can be swapped and later compared in the evaluation step.
 - Every chunk is traceable: `sourcePath`, `chunkIndex`, character offsets `start`/`end` in the normalised text, plus `section` and `page` when the format has them.
 - Ingestion is idempotent by construction (ids derived from content location, stale chunks per source removed once the new vectors exist, right before upsert).
 

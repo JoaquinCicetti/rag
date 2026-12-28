@@ -54,7 +54,7 @@ bun run dev                          # HTTP API on :3000
 | `bun run models:pull` | pull the embedding + LLM models |
 | `bun run ingest <path> [--strategy heading]` | index a file or directory (`.md`, `.txt`, `.pdf`, `.html`, `.docx`) |
 | `bun run chunks <path> [--strategy fixed,paragraph,heading,semantic] [--show N]` | compare chunking strategies without indexing |
-| `bun run ask "..." [--top-k 5] [--json] [--show-context]` | query the index |
+| `bun run ask "..." [--top-k 5] [--strategy hybrid] [--json] [--show-context]` | query the index |
 | `bun run test` / `typecheck` | unit tests / `tsc --noEmit` |
 
 ## Configuration
@@ -67,6 +67,8 @@ All settings live in `.env` (see `.env.example` for every key and its default). 
 - `SETTINGS_FILE`: where `/admin` saves the [models offered to visitors](steps/09-model-choice.md).
 - `CHUNK_STRATEGY=fixed|paragraph|heading|semantic`, `CHUNK_SIZE`, `CHUNK_OVERLAP`. `semantic` embeds every sentence at ingest, so it is much slower.
 - `TOP_K`, `CONTEXT_MAX_CHARS`.
+- `SEARCH_STRATEGY=vector|bm25|hybrid|rerank|hybrid-rerank`: how passages are found and ordered. `SEARCH_CANDIDATES` (20) is how many each search brings before fusing or re-ranking. See [hybrid search](./steps/03-hybrid-search.md) and [re-ranking](./steps/03-reranking.md).
+- `RERANK_PROVIDER=openrouter|llamacpp`, `RERANK_MODEL`, `RERANK_TIMEOUT_MS` (8000) and, for `llamacpp`, `RERANK_URL` (`http://127.0.0.1:8081/v1`): only used by the two strategies that re-rank. `openrouter` needs `OPENROUTER_API_KEY`.
 - `ADMIN_PASSWORD`: required by `/admin/*`, `/ingest` and `/traces`. Empty (the default) turns them off.
 - `ASK_ENABLED=false`: turns off `/ask` and hides the button, for a search-only server.
 - `ASK_PER_MINUTE`, `ASK_PER_DAY`: questions per visitor (5 and 50 by default, 0 turns one off). Visitors are told apart by `cf-connecting-ip`, so without Cloudflare in front everyone shares one count.

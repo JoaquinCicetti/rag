@@ -30,14 +30,14 @@ Technologies: Bun + TypeScript + Docker + Qdrant + Ollama. Do not use LangChain/
 
 The comparison in this step is structural (sizes and boundaries, `bun run chunks`). Which one retrieves better is measured in step 7.
 
-## 3. Advanced Retrieval — `[ ]`
+## 3. Advanced Retrieval — `[~]` ([hybrid search](steps/03-hybrid-search.md), [re-ranking](steps/03-reranking.md))
 
 - [ ] Implement vector search.
-- [ ] Implement lexical/keyword search (e.g., BM25).
-- [ ] Combine vector + keyword in hybrid search.
+- [~] Implement lexical/keyword search (e.g., BM25). (built, not measured yet)
+- [~] Combine vector + keyword in hybrid search. (built, not measured yet)
 - [ ] Experiment with different top-k values.
 - [ ] Add metadata filters.
-- [ ] Add re-ranking of results.
+- [~] Add re-ranking of results. (built, not measured yet)
 - [ ] Measure retrieval quality separately from answer quality.
 
 ## 4. Query Understanding — `[ ]`
@@ -83,9 +83,9 @@ The comparison in this step is structural (sizes and boundaries, `bun run chunks
 - [ ] Trace each request from end to end.
 - [ ] Log query rewriting.
 - [x] Log embedding model usage.
-- [ ] Log vector and lexical searches.
+- [x] Log vector and lexical searches.
 - [x] Log retrieval results.
-- [ ] Log re-ranking.
+- [x] Log re-ranking.
 - [x] Log final context sent to the LLM.
 - [~] Log model, tokens, cost, and latency. (tokens, cache, and latency ready; cost pending)
 - [x] Measure latency per stage.
