@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseDataset, serializeDataset, type EvalQuestion } from "../src/eval/dataset.ts";
-import { meanScores, scoreQuestion } from "../src/eval/evaluate.ts";
+import { evaluate, meanScores, rankChanges, scoreQuestion, type QuestionResult } from "../src/eval/evaluate.ts";
 import { parseGenerated, sampleChunks } from "../src/eval/generate.ts";
 import { ndcgAtK, precisionAtK, recallAtK, reciprocalRank } from "../src/eval/metrics.ts";
 import { covers, rankingFor } from "../src/eval/relevance.ts";
@@ -86,6 +86,39 @@ describe("evaluate", () => {
     const perfect = { recall: 1, precision: 1, mrr: 1, ndcg: 1 };
     const empty = { recall: 0, precision: 0, mrr: 0, ndcg: 0 };
     expect(meanScores([perfect, empty])).toEqual({ recall: 0.5, precision: 0.5, mrr: 0.5, ndcg: 0.5 });
+  });
+
+  test("one run scores every cutoff and asks the retriever once per question", async () => {
+    const asked: Array<string> = [];
+    const retrieve = async (text: string) => {
+      asked.push(text);
+      return [chunkAt("a.md", 0, 900), chunkAt("a.md", 900, 1900)];
+    };
+    const report = await evaluate("rerank-20", [question], retrieve, 2, { cutoffs: [1, 2] });
+    expect(asked).toEqual(["what?"]);
+    expect(report.cutoffs.map(({ k, mean }) => [k, mean.recall, mean.mrr])).toEqual([
+      [1, 0, 0],
+      [2, 1, 0.5],
+    ]);
+  });
+});
+
+describe("rankChanges", () => {
+  const resultAt = (id: string, firstRelevantRank?: number): QuestionResult => ({
+    id,
+    question: id,
+    recall: 0,
+    precision: 0,
+    mrr: 0,
+    ndcg: 0,
+    firstRelevantRank,
+    ms: 1,
+  });
+
+  test("counts questions that moved up, down, in or out of the ranking", () => {
+    const baseline = [resultAt("up", 3), resultAt("down", 1), resultAt("same", 2), resultAt("found"), resultAt("lost", 5), resultAt("never")];
+    const other = [resultAt("up", 1), resultAt("down", 2), resultAt("same", 2), resultAt("found", 9), resultAt("lost"), resultAt("never")];
+    expect(rankChanges(baseline, other)).toEqual({ better: 2, worse: 2 });
   });
 });
 
